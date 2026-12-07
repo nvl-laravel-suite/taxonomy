@@ -89,7 +89,7 @@ final readonly class TermMergeValidator
             ->lockForUpdate()
             ->get();
 
-        $this->hierarchy->validateMoves($children, $destination->id);
+        $this->hierarchy->validateMoves($children, $destination->id, $source->id);
 
         return new TermMergeContext($source, $destination, $children);
     }

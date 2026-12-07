@@ -5,6 +5,13 @@ All notable changes to `nvl/taxonomy` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Free-text slugs no longer depend on the request content locale. With `slugs.locale` null they transliterate with the installation's default content locale, so `Größe` resolves to the same term from every request locale instead of creating `groesse` under `de` and a duplicate `grosse` under `en` (or failing in a closed vocabulary). Existing slugs still resolve when referenced by slug or UUID; installations whose free-text references relied on a non-default request locale can pin it with `slugs.locale`.
+- A vocabulary's `sort` (`position`, `slug` or `created_at`) now orders `TaxonomyReader::tree()`, `TaxonomyTree` and `$term->children` alike, and is read from the registered `TaxonomyDefinition`, so code-registered vocabularies honor it too.
+- `TaxonomyReader::forOwners` reads owner/vocabulary sets up to `limits.bulk_terms` (500 by default), the limit writes already accept, instead of failing above 100 terms.
+- Deleting a term with `DeleteTermStrategy::Reparent` to its own parent, or merging a term into its parent, no longer throws `DuplicateSiblingSlugException` when a child shares the removed term's slug.
+
 ## [7.5.0] - 2026-11-17
 
 ### Fixed

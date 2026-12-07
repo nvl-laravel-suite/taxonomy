@@ -95,11 +95,11 @@ final readonly class TaxonomyBatchQueryBuilder
     }
 
     /**
-     * Transfer at most 101 attachment facts for every exact owner-vocabulary group.
+     * Transfer at most `$limit + 1` attachment facts for every exact owner-vocabulary group.
      *
      * @param  Builder<Termable>  $query
      */
-    public function probe(Builder $query): QueryBuilder
+    public function probe(Builder $query, int $limit): QueryBuilder
     {
         $visible = $query->toBase();
         $model = $query->getModel();
@@ -116,7 +116,7 @@ final readonly class TaxonomyBatchQueryBuilder
             ->select('nvl_visible_taxonomy.*')->selectRaw($window);
 
         return $visible->newQuery()->fromSub($ranked, 'nvl_ranked_taxonomy')
-            ->where('nvl_ranked_taxonomy.nvl_taxonomy_rank', '<=', 101)
+            ->where('nvl_ranked_taxonomy.nvl_taxonomy_rank', '<=', $limit + 1)
             ->orderBy('nvl_ranked_taxonomy.nvl_taxonomy_rank')
             ->orderBy('nvl_ranked_taxonomy.term_id');
     }

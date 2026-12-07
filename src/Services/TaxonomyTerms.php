@@ -169,7 +169,8 @@ final readonly class TaxonomyTerms
                     ->lockForUpdate()
                     ->get();
 
-                $this->hierarchy->validateMoves($children, $reparentTo);
+                $this->hierarchy->validateMoves($children, $reparentTo, $term->id);
+                $this->releaseSiblingSlug($term, $children);
 
                 foreach ($children as $child) {
                     $child->parent_id = $reparentTo;
@@ -352,6 +353,8 @@ final readonly class TaxonomyTerms
                             ]);
                     }
                 });
+
+            $this->releaseSiblingSlug($source, $context->children);
 
             foreach ($context->children as $child) {
                 $child->parent_id = $destination->id;
@@ -581,6 +584,18 @@ final readonly class TaxonomyTerms
     private function connectionFor(): ?string
     {
         return TermModelRegistry::newInstance()->getConnectionName();
+    }
+
+    /**
+     * Free a removed term's sibling slug before a same-slug child takes its place; the row is deleted in this transaction.
+     *
+     * @param  Collection<int, Term>  $children
+     */
+    private function releaseSiblingSlug(Term $removed, Collection $children): void
+    {
+        if ($children->contains('slug', $removed->slug)) {
+            $removed->newQuery()->whereKey($removed->getKey())->update(['slug' => $removed->getKey()]);
+        }
     }
 
     /** Persist a moved or reparented term inside a savepoint so sibling-slug races do not poison outer PostgreSQL transactions. */

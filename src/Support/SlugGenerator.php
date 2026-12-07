@@ -6,29 +6,32 @@ namespace Nvl\Taxonomy\Support;
 
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use Nvl\Translatable\Services\ContentLocale;
+use Nvl\Support\Contracts\LocaleCatalog;
 
 /**
- * Generates and validates stable locale-aware canonical taxonomy slugs.
+ * Generates and validates stable canonical taxonomy slugs independent of the request locale.
  */
 class SlugGenerator
 {
     /**
-     * Create the locale-aware slug generator.
+     * Create the slug generator over the installation's content locale catalogue.
      */
     public function __construct(
-        private readonly ContentLocale $contentLocale,
+        private readonly LocaleCatalog $locales,
     ) {}
 
     /**
      * Generate a stable canonical slug from display input.
+     *
+     * Transliteration uses `nvl-taxonomy.slugs.locale`, or the installation's default content
+     * locale when it is null, so the same input yields the same slug for every request locale.
      */
     public function generate(string $source): string
     {
         $configuredLocale = config('nvl-taxonomy.slugs.locale');
         $locale = is_string($configuredLocale) && $configuredLocale !== ''
             ? $configuredLocale
-            : $this->contentLocale->get();
+            : $this->locales->default();
 
         $slug = Str::slug($source, '-', $locale);
 

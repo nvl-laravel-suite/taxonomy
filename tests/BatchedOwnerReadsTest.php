@@ -505,6 +505,7 @@ it('rejects term overflow before transferring terms or translations', function (
         $terms[] = taxonomyBatchTerm('dense-'.$index);
     }
     app(TaxonomyAssignments::class)->sync($owner, 'tag', $terms, SystemActor::Background);
+    config()->set('nvl-taxonomy.limits.bulk_terms', 100);
 
     DB::enableQueryLog();
     DB::flushQueryLog();
@@ -516,6 +517,20 @@ it('rejects term overflow before transferring terms or translations', function (
         DB::disableQueryLog();
         expect(DB::select($windows[0]['query'], $windows[0]['bindings']))->toHaveCount(101);
     }
+});
+
+it('reads every attachment set the write limit admits', function (): void {
+    $reader = app(TaxonomyReader::class);
+    $owner = Post::query()->create(['title' => 'Densely tagged']);
+    $references = [];
+    for ($index = 0; $index < 150; $index++) {
+        $references[] = 'Dense tag '.$index;
+    }
+    app(TaxonomyAssignments::class)->sync($owner, 'tag', $references, SystemActor::Background);
+    $result = $reader->forOwners([$owner], ['tag'], SystemActor::Background);
+    $json = json_decode(json_encode($result, JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
+
+    expect($json->owners->{Post::class}->{(string) $owner->getKey()}->tag)->toHaveCount(150);
 });
 
 it('returns the complete permitted one hundred term payload', function (): void {

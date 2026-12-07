@@ -27,6 +27,7 @@ use Nvl\Taxonomy\Relations\StringMorphToMany;
 use Nvl\Taxonomy\Services\TaxonomyTree;
 use Nvl\Taxonomy\Services\TermModelRegistry;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
+use Nvl\Taxonomy\Support\TaxonomyRegistry;
 use Nvl\Translatable\Contracts\TranslatableModel;
 use Nvl\Translatable\Enums\TranslationMutationPolicy;
 use Nvl\Translatable\RelatedTranslationDefinition;
@@ -181,7 +182,7 @@ class Term extends Model implements Ownable, TranslatableModel
     }
 
     /**
-     * Apply deterministic configured vocabulary ordering.
+     * Apply the registered vocabulary's deterministic sibling ordering (`position` when unregistered).
      *
      * @param  Builder<static>  $query
      */
@@ -191,12 +192,9 @@ class Term extends Model implements Ownable, TranslatableModel
         $taxonomy = is_string($taxonomyAttribute) && $taxonomyAttribute !== ''
             ? $taxonomyAttribute
             : static::taxonomyName();
-        $sort = config("nvl-taxonomy.taxonomies.{$taxonomy}.sort", 'position');
-        $column = is_string($sort) && in_array($sort, ['position', 'slug', 'created_at'], true)
-            ? $sort
-            : 'position';
+        $definition = app(TaxonomyRegistry::class)->all()[$taxonomy] ?? null;
 
-        $query->orderBy($column)->orderBy('id');
+        $query->orderBy($definition->sort ?? 'position')->orderBy('id');
     }
 
     /**

@@ -92,7 +92,7 @@ final readonly class TaxonomyTree
                 'nvl_tree_copy.description as nvl_translation_description',
             ])
             ->orderBy('nvl_visible_terms.parent_key')
-            ->orderBy('nvl_visible_terms.position')
+            ->orderBy('nvl_visible_terms.'.$definition->sort)
             ->orderBy('nvl_visible_terms.id')
             ->orderBy('nvl_tree_copy.locale');
         $termsById = [];

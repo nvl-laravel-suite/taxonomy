@@ -13,6 +13,7 @@ use Nvl\Support\Owners\OwnerBatch;
 use Nvl\Taxonomy\Contracts\TaxonomyBatchAuthorization;
 use Nvl\Taxonomy\Exceptions\TaxonomyBatchReadException;
 use Nvl\Taxonomy\Models\Term;
+use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
 use Nvl\Translatable\Services\ContentLocale;
 use Nvl\Translatable\Services\RelatedTranslationStore;
@@ -84,12 +85,13 @@ final readonly class OwnerTaxonomyBatchReader
         if ($vocabularies === []) {
             return $this->result($admitted, $values);
         }
+        $termLimit = TaxonomyConfiguration::positiveLimit('bulk_terms', 500);
         /** @var Collection<int, stdClass&object{id: string, term_id: string, termable_type: string, termable_id: string, taxonomy: string, position: int, nvl_taxonomy_rank: int}> $facts */
-        $facts = $this->queries->probe($this->queries->batch($admitted, $vocabularies, $this->policy, $actor))->get();
+        $facts = $this->queries->probe($this->queries->batch($admitted, $vocabularies, $this->policy, $actor), $termLimit)->get();
         $ids = [];
         foreach ($facts as $fact) {
-            if ($fact->nvl_taxonomy_rank > 100) {
-                throw new TaxonomyBatchReadException('A requested owner vocabulary exceeds one hundred visible terms.');
+            if ($fact->nvl_taxonomy_rank > $termLimit) {
+                throw new TaxonomyBatchReadException("A requested owner vocabulary exceeds {$termLimit} visible terms.");
             }
             $ids[$fact->taxonomy][$fact->term_id] = true;
         }

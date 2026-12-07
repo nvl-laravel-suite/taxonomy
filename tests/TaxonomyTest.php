@@ -1231,3 +1231,114 @@ it('rejects term positions wider than their integer column', function (): void {
         ->toThrow(InvalidArgumentException::class)
         ->and($term->fresh()?->position)->toBe(2147483647);
 });
+
+it('derives free-text slugs independently of the request content locale', function () {
+    config()->set('nvl-translatable.locales', ['en', 'de']);
+    $post = Post::create(['title' => 'Sizes']);
+    $legacy = Tag::create(['slug' => 'groesse']);
+
+    app(ContentLocale::class)->set('de');
+    app(TaxonomyAssignments::class)->sync($post, 'tag', ['Größe'], SystemActor::Background);
+    $germanSlugs = $post->tags()->pluck('slug')->all();
+    app(ContentLocale::class)->set('en');
+    app(TaxonomyAssignments::class)->sync($post, 'tag', ['Größe'], SystemActor::Background);
+
+    expect($germanSlugs)->toBe(['grosse'])
+        ->and($post->tags()->pluck('slug')->all())->toBe(['grosse'])
+        ->and(Tag::query()->orderBy('slug')->pluck('slug')->all())->toBe(['groesse', 'grosse'])
+        ->and(collect(app(TaxonomyReader::class)->resolve('tag', ['groesse'], SystemActor::Background))->pluck('id')->all())->toBe([$legacy->id]);
+
+    config()->set('nvl-taxonomy.slugs.locale', 'de');
+    app(ContentLocale::class)->set('en');
+    $pinned = app(TaxonomyReader::class)->resolve('tag', ['Größe'], SystemActor::Background);
+
+    expect(collect($pinned)->pluck('id')->all())->toBe([$legacy->id]);
+});
+
+it('orders trees and children by the registered vocabulary sort', function () {
+    config()->set('nvl-translatable.locales', ['en']);
+    app(TaxonomyRegistry::class)->register(new TaxonomyDefinition(
+        taxonomy: 'alphabetical',
+        model: Term::class,
+        hierarchical: true,
+        exclusive: false,
+        open: false,
+        maxDepth: 0,
+        sort: 'slug',
+        allowedOwners: [],
+        metadataRules: [],
+    ));
+    $terms = app(TaxonomyTerms::class);
+    $create = fn (string $slug, int $position, ?string $parentId = null): Term => $terms->create([
+        'taxonomy' => 'alphabetical',
+        'slug' => $slug,
+        'parent_id' => $parentId,
+        'position' => $position,
+        'translations' => ['en' => ['name' => ucfirst($slug)]],
+    ], SystemActor::Background);
+    $root = $create('root', 0);
+    $create('zebra', 0, $root->id);
+    $create('apple', 1, $root->id);
+    $create('mango', 2, $root->id);
+
+    $tree = app(TaxonomyTree::class)->for('alphabetical', 'en');
+
+    expect($tree->sole()->children->pluck('slug')->all())->toBe(['apple', 'mango', 'zebra'])
+        ->and($root->refresh()->children->pluck('slug')->all())->toBe(['apple', 'mango', 'zebra']);
+});
+
+it('reparents or merges a same-slug child into the removed term parent', function (string $operation) {
+    $clothing = Category::create(['slug' => 'clothing']);
+    $shoes = Category::create(['slug' => 'shoes', 'parent_id' => $clothing->id]);
+    $leaf = Category::create(['slug' => 'shoes', 'parent_id' => $shoes->id]);
+    $terms = app(TaxonomyTerms::class);
+
+    if ($operation === 'delete') {
+        expect($terms->delete($shoes, $shoes->revision, SystemActor::Background, DeleteTermStrategy::Reparent, $clothing->id))->toBeTrue();
+    } else {
+        expect($terms->merge($shoes, $clothing, SystemActor::Background, $shoes->revision, $clothing->revision)->id)->toBe($clothing->id);
+    }
+
+    expect(Category::query()->find($shoes->id))->toBeNull()
+        ->and($leaf->refresh()->parent_id)->toBe($clothing->id)
+        ->and($leaf->slug)->toBe('shoes');
+})->with(['delete', 'merge']);
+
+it('still rejects a reparented child whose slug collides with a remaining sibling', function () {
+    $clothing = Category::create(['slug' => 'clothing']);
+    Category::create(['slug' => 'boots', 'parent_id' => $clothing->id]);
+    $shoes = Category::create(['slug' => 'shoes', 'parent_id' => $clothing->id]);
+    Category::create(['slug' => 'boots', 'parent_id' => $shoes->id]);
+
+    expect(fn () => app(TaxonomyTerms::class)->delete($shoes, $shoes->revision, SystemActor::Background, DeleteTermStrategy::Reparent, $clothing->id))
+        ->toThrow(DuplicateSiblingSlugException::class)
+        ->and(Category::query()->find($shoes->id)?->slug)->toBe('shoes');
+});
+
+it('enforces the maximum depth when creating terms', function () {
+    config()->set('nvl-translatable.locales', ['en']);
+    $terms = app(TaxonomyTerms::class);
+    $parentId = null;
+
+    foreach (['level-one', 'level-two', 'level-three'] as $slug) {
+        $parentId = $terms->create(['taxonomy' => 'category', 'slug' => $slug, 'parent_id' => $parentId, 'translations' => ['en' => ['name' => $slug]]], SystemActor::Background)->id;
+    }
+
+    expect(fn () => $terms->create(['taxonomy' => 'category', 'slug' => 'level-four', 'parent_id' => $parentId, 'translations' => ['en' => ['name' => 'Four']]], SystemActor::Background))
+        ->toThrow(MaximumDepthExceededException::class)
+        ->and(Category::query()->where('slug', 'level-four')->exists())->toBeFalse();
+});
+
+it('enforces the maximum depth when a merge moves children below a deeper destination', function () {
+    $source = Category::create(['slug' => 'source']);
+    $child = Category::create(['slug' => 'child', 'parent_id' => $source->id]);
+    $root = Category::create(['slug' => 'root']);
+    $destination = Category::create(['slug' => 'destination', 'parent_id' => $root->id]);
+    $deeper = Category::create(['slug' => 'deeper', 'parent_id' => $destination->id]);
+
+    expect(fn () => app(TaxonomyTerms::class)->merge($source, $deeper, SystemActor::Background, $source->revision, $deeper->revision))
+        ->toThrow(MaximumDepthExceededException::class)
+        ->and($child->refresh()->parent_id)->toBe($source->id)
+        ->and(app(TaxonomyTerms::class)->merge($source, $destination, SystemActor::Background, $source->revision, $destination->revision)->id)->toBe($destination->id)
+        ->and($child->refresh()->parent_id)->toBe($destination->id);
+});

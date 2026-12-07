@@ -72,9 +72,11 @@ final readonly class TermHierarchy
     /**
      * Validate one or more subtree moves from a single locked vocabulary snapshot.
      *
+     * A term being removed in the same operation (deleted or merged away) does not occupy its sibling slug.
+     *
      * @param  Collection<int, Term>  $movingTerms
      */
-    public function validateMoves(Collection $movingTerms, ?string $parentId): void
+    public function validateMoves(Collection $movingTerms, ?string $parentId, ?string $removedTermId = null): void
     {
         $first = $movingTerms->first();
 
@@ -106,7 +108,7 @@ final readonly class TermHierarchy
         $occupiedSlugs = [];
 
         foreach ($terms as $term) {
-            if ($term->parent_key === $destinationKey && ! isset($movingIds[$term->id])) {
+            if ($term->parent_key === $destinationKey && ! isset($movingIds[$term->id]) && $term->id !== $removedTermId) {
                 $occupiedSlugs[$term->slug] = true;
             }
         }
