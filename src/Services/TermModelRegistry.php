@@ -7,10 +7,11 @@ namespace Nvl\Taxonomy\Services;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Builder;
-use Nvl\Support\Models\ConfiguredModelRegistration;
+use InvalidArgumentException;
+use Nvl\Support\Models\ConfiguredModelResolver;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Exceptions\OwnershipConfigurationInvalid;
 use Nvl\Taxonomy\Models\Term;
+use ReflectionMethod;
 
 /**
  * Resolves the one configured Term extension through the shared native model identity.
@@ -19,27 +20,16 @@ use Nvl\Taxonomy\Models\Term;
  */
 final class TermModelRegistry
 {
-    /** @var ConfiguredModelRegistration<Term> */
-    private readonly ConfiguredModelRegistration $registration;
+    /** @var class-string<Term>|null */
+    private ?string $definition = null;
+
+    private bool $validated = false;
 
     /** Retain deployment configuration and the shared identity registry. */
     public function __construct(
-        Repository $configuration,
-        OwnerRegistry $identities,
-    ) {
-        $this->registration = new ConfiguredModelRegistration(
-            $configuration,
-            $identities,
-            'nvl-taxonomy.models.term',
-            Term::class,
-            'taxonomy.terms',
-            static function (string $class): void {
-                if (! in_array($class::ownershipDefinition()->strategy, ['unscoped', 'column', 'pivot'], true)) {
-                    throw new OwnershipConfigurationInvalid('Term roots require a native column or concrete primary pivot.');
-                }
-            },
-        );
-    }
+        private readonly Repository $configuration,
+        private readonly OwnerRegistry $identities,
+    ) {}
 
     /**
      * Resolve and freeze the concrete Term class before resource compilation.
@@ -50,7 +40,17 @@ final class TermModelRegistry
      */
     public function prepare(): string
     {
-        return $this->registration->prepare();
+        if ($this->definition !== null) {
+            return $this->definition;
+        }
+        $configured = $this->configuration->get('nvl-taxonomy.models.term', Term::class);
+        if (! is_string($configured)) {
+            throw new InvalidArgumentException('Term model configuration must name a concrete Term subclass.');
+        }
+        $class = (new ConfiguredModelResolver)->resolve($configured, Term::class);
+        $this->identities->registerReplacement('taxonomy.terms', Term::class, $class);
+
+        return $this->definition = $class;
     }
 
     /** Validate native capabilities after Laravel installs Eloquent's dispatcher.
@@ -58,7 +58,28 @@ final class TermModelRegistry
      */
     public function termClass(): string
     {
-        return $this->registration->modelClass();
+        $class = $this->prepare();
+        if (! $this->validated) {
+            $model = new $class;
+            $base = new Term;
+            foreach ($base->getCasts() as $attribute => $cast) {
+                if (($model->getCasts()[$attribute] ?? null) !== $cast) {
+                    throw new InvalidArgumentException('Configured models must retain required package casts.');
+                }
+            }
+            foreach (['save', 'delete', 'increment', 'decrement', 'incrementQuietly', 'decrementQuietly', 'incrementOrDecrement', 'incrementEach', 'decrementEach', 'incrementEachQuietly', 'decrementEachQuietly', 'incrementOrDecrementEach', 'newQueryForRestoration', 'newQuery', 'newModelQuery', 'registerGlobalScopes', 'newEloquentBuilder', 'newInstance', 'newFromBuilder', 'getConnection'] as $method) {
+                if ((new ReflectionMethod($model, $method))->getDeclaringClass()->getName()
+                    !== (new ReflectionMethod($base, $method))->getDeclaringClass()->getName()) {
+                    throw new InvalidArgumentException('Configured models must retain canonical query and persistence hooks.');
+                }
+            }
+            if ($model->getKeyName() !== $base->getKeyName() || $model->getKeyType() !== 'string' || $model->getIncrementing()) {
+                throw new InvalidArgumentException('Configured models must retain native UUID identity.');
+            }
+            $this->validated = true;
+        }
+
+        return $class;
     }
 
     /**

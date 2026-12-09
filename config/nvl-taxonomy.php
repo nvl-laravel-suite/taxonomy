@@ -12,7 +12,6 @@ use Nvl\Taxonomy\Support\SlugGenerator;
 return [
 
     'models' => ['term' => Term::class],
-    'ownership' => ['owner_resources' => []],
 
     'owners' => [
         // 'articles' => \Domain\Content\Article::class,

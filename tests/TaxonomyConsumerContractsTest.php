@@ -11,7 +11,6 @@ use Nvl\Taxonomy\Exceptions\UnknownTaxonomyException;
 use Nvl\Taxonomy\Models\Category;
 use Nvl\Taxonomy\Models\Tag;
 use Nvl\Taxonomy\Models\Term;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary;
 use Nvl\Taxonomy\Services\TaxonomyAssignments;
 use Nvl\Taxonomy\Services\TaxonomyDoctor;
 use Nvl\Taxonomy\Services\TaxonomyOwnerRegistry;
@@ -120,7 +119,7 @@ it('executes maintenance commands through dry run locked and mutation paths', fu
         '--dry-run' => true,
     ])->assertSuccessful();
 
-    $rebuildLock = Cache::lock('nvl:taxonomy:rebuild:'.app(TaxonomyBoundary::class)->key('taxonomy.terms', 'rebuild:category'), 3600);
+    $rebuildLock = Cache::lock('nvl:taxonomy:rebuild:rebuild:category', 3600);
     expect($rebuildLock->get())->toBeTrue();
 
     try {
@@ -142,7 +141,7 @@ it('executes maintenance commands through dry run locked and mutation paths', fu
     ])->assertSuccessful();
 
     Tag::create(['slug' => 'locked-orphan']);
-    $pruneLock = Cache::lock('nvl:taxonomy:prune:'.app(TaxonomyBoundary::class)->key('taxonomy.terms', 'prune:tag'), 3600);
+    $pruneLock = Cache::lock('nvl:taxonomy:prune:prune:tag', 3600);
     expect($pruneLock->get())->toBeTrue();
 
     try {
@@ -262,7 +261,6 @@ it('rejects malformed configured and programmatic vocabulary definitions', funct
 it('validates capability aliases without installing a host morph map', function () {
     $originalMorphMap = Relation::morphMap();
     $registry = new TaxonomyOwnerRegistry(
-        app(TaxonomyBoundary::class),
         app(OwnerRegistry::class),
     );
     $registry->register('posts', Post::class);
@@ -280,13 +278,11 @@ it('validates capability aliases without installing a host morph map', function 
         ->and(fn () => $registry->register('other-posts', Post::class))
         ->toThrow(InvalidArgumentException::class)
         ->and(fn () => (new TaxonomyOwnerRegistry(
-            app(TaxonomyBoundary::class),
             app(OwnerRegistry::class),
         ))->register('posts', CustomKeyPost::class))
         ->toThrow(InvalidArgumentException::class);
 
     $separateRegistry = new TaxonomyOwnerRegistry(
-        app(TaxonomyBoundary::class),
         app(OwnerRegistry::class),
     );
     $separateRegistry->register('new-posts', Post::class);

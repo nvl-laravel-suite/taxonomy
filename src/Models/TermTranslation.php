@@ -10,10 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
-use Nvl\Support\Ownership\ValueObjects\OwnershipDefinition;
-use Nvl\Taxonomy\Concerns\GuardsOwnerScope;
 use Nvl\Taxonomy\Database\Factories\TermTranslationFactory;
 use Nvl\Taxonomy\Definitions\Tables\TaxonomyTables;
 use Nvl\Taxonomy\Services\TermModelRegistry;
@@ -23,7 +19,6 @@ use Nvl\Taxonomy\Support\TaxonomyConfiguration;
  * Stores localized term names and descriptions.
  *
  * @property string $id
- * @property string|null $owner_scope_key Canonical owner scope inherited from the term.
  * @property string $term_id
  * @property string $locale
  * @property string $name
@@ -36,17 +31,8 @@ use Nvl\Taxonomy\Support\TaxonomyConfiguration;
  *
  * @nvl-consumer-read id
  */
-final class TermTranslation extends Model implements Ownable
+final class TermTranslation extends Model
 {
-    use GuardsOwnerScope;
-    use HasOwnership;
-
-    /** Explicit host subclasses opt roots into ownership; dependent metadata is fixed by the registrar. */
-    public static function ownershipDefinition(): OwnershipDefinition
-    {
-        return OwnershipDefinition::unscoped();
-    }
-
     /** @use HasFactory<TermTranslationFactory> */
     use HasFactory;
 

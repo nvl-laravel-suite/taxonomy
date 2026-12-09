@@ -6,4 +6,8 @@ use Nvl\Taxonomy\Models\Term;
 
 return [
     'models' => ['term' => Term::class],
-    'ownership' => ['owner_resources' => []], 'owners' => [], 'migrations' => ['enabled' => true], 'locks' => ['seconds' => 30], 'connection' => null];
+    'owners' => [],
+    'migrations' => ['enabled' => true],
+    'locks' => ['seconds' => 30],
+    'connection' => null,
+];

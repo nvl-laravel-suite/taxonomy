@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Taxonomy\Contracts\TaxonomyBatchAuthorization;
 use Nvl\Taxonomy\Definitions\Tables\TaxonomyTables;
@@ -19,8 +20,6 @@ use Nvl\Taxonomy\Models\MembershipMatch;
 use Nvl\Taxonomy\Models\Term;
 use Nvl\Taxonomy\Models\Termable;
 use Nvl\Taxonomy\Models\TermablePivot;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Relations\StringMorphToMany;
 use Nvl\Taxonomy\Services\TaxonomyHostQueryAdapter;
 use Nvl\Taxonomy\Services\TaxonomyOwnerRegistry;
@@ -174,7 +173,7 @@ trait HasTaxonomies
         if ($value instanceof Term) {
             $identifier = $value->getRawOriginal($value->getKeyName());
             if (! is_string($identifier)) {
-                throw TaxonomyOwnership::violation('A canonical taxonomy term identifier is required.');
+                throw new InvalidArgumentException('A canonical taxonomy term identifier is required.');
             }
             $value = TermModelRegistry::query()->findOrFail($identifier);
         }
@@ -188,11 +187,10 @@ trait HasTaxonomies
 
             foreach ($collection as $loadedTerm) {
                 if (! $loadedTerm instanceof Term) {
-                    throw TaxonomyOwnership::violation('A loaded taxonomy relation contains an invalid term.');
+                    throw new InvalidArgumentException('A loaded taxonomy relation contains an invalid term.');
                 }
-                Container::getInstance()->make(OwnershipBoundary::class)->assertRecord($loadedTerm, 'taxonomy.terms');
                 if ($loadedTerm->getRawOriginal('taxonomy') !== $taxonomy) {
-                    throw TaxonomyOwnership::violation('A loaded taxonomy relation contains a foreign term.');
+                    throw new InvalidArgumentException('A loaded taxonomy relation contains a foreign term.');
                 }
             }
 

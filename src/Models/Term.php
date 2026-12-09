@@ -14,15 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Support\Carbon;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Services\OwnershipScope;
-use Nvl\Support\Ownership\Traits\HasOwnership;
-use Nvl\Support\Ownership\ValueObjects\OwnershipDefinition;
-use Nvl\Taxonomy\Concerns\GuardsOwnerScope;
 use Nvl\Taxonomy\Database\Factories\TermFactory;
 use Nvl\Taxonomy\Definitions\Tables\TaxonomyTables;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
-use Nvl\Taxonomy\Ownership\TaxonomyTermScope;
 use Nvl\Taxonomy\Relations\StringMorphToMany;
 use Nvl\Taxonomy\Services\TaxonomyTree;
 use Nvl\Taxonomy\Services\TermModelRegistry;
@@ -38,7 +31,6 @@ use Nvl\Translatable\Translatable;
  * Structural taxonomy term whose display copy exists only in locale rows.
  *
  * @property string $id
- * @property string|null $owner_scope_key Canonical owner scope.
  * @property string $taxonomy
  * @property string|null $parent_id
  * @property string $parent_key
@@ -63,35 +55,16 @@ use Nvl\Translatable\Translatable;
  * @nvl-consumer-read created_at
  * @nvl-consumer-read updated_at
  */
-class Term extends Model implements Ownable, TranslatableModel
+class Term extends Model implements TranslatableModel
 {
-    use GuardsOwnerScope;
-    use HasOwnership;
-
-    /** Largest sibling position the integer position column stores on every supported database. */
-    public const int MAXIMUM_POSITION = 2147483647;
-
-    /**
-     * Preserve V1 vocabulary subclasses until this storage explicitly selects a new root.
-     *
-     * @internal
-     */
-    public static function bootHasOwnership(): void
-    {
-        static::addGlobalScope(OwnershipScope::class, new TaxonomyTermScope);
-    }
-
-    /** Explicit host subclasses opt roots into ownership; dependent metadata is fixed by the registrar. */
-    public static function ownershipDefinition(): OwnershipDefinition
-    {
-        return OwnershipDefinition::unscoped();
-    }
-
     /** @use HasFactory<TermFactory> */
     use HasFactory;
 
     use HasUuids;
     use Translatable;
+
+    /** Largest sibling position the integer position column stores on every supported database. */
+    public const int MAXIMUM_POSITION = 2147483647;
 
     /** @var array<string, array{name:string, description:?string}> */
     private array $preloadedDisplayCopy = [];
@@ -119,7 +92,6 @@ class Term extends Model implements Ownable, TranslatableModel
             foreignKey: 'term_id',
             fields: ['name', 'description'],
             mutationPolicy: TranslationMutationPolicy::OwningServiceOnly,
-            ownershipResource: TaxonomyOwnership::declared() ? 'taxonomy.terms' : null,
         );
     }
 

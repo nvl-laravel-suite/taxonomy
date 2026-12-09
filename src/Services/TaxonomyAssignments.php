@@ -12,7 +12,6 @@ use Nvl\Taxonomy\Contracts\TaxonomyMembershipProvider;
 use Nvl\Taxonomy\Enums\TaxonomyMembershipMode;
 use Nvl\Taxonomy\Enums\TaxonomyMembershipOperation;
 use Nvl\Taxonomy\Models\Term;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Support\TaxonomyMembershipProposal;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
@@ -26,7 +25,6 @@ final readonly class TaxonomyAssignments
 {
     public function __construct(
         private TermAttachmentWriter $attachments,
-        private TaxonomyBoundary $boundary,
         private TaxonomyActorPolicy $actors,
         private TaxonomyOwnerRegistry $owners,
         private TaxonomyMembershipMatches $matches,
@@ -84,7 +82,7 @@ final readonly class TaxonomyAssignments
     {
         $connection = TermModelRegistry::newInstance()->getConnectionName();
         $lock = TaxonomyConfiguration::lock(
-            TaxonomyConfiguration::attachmentLockName($this->boundary, $owner, $taxonomy),
+            TaxonomyConfiguration::attachmentLockName($owner, $taxonomy),
             TaxonomyConfiguration::lockSeconds(),
         );
 

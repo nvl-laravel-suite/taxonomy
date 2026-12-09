@@ -12,8 +12,6 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
 use InvalidArgumentException;
 use LogicException;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Services\TaxonomyMembershipGuard;
 
 /**
@@ -143,9 +141,6 @@ final class StringMorphToMany extends MorphToMany
     /** Prevent native relationship helpers from bypassing attachment workflow admission. */
     public function newPivotStatement(): QueryBuilder
     {
-        if (TaxonomyOwnership::declared()) {
-            throw new OwnershipViolation('Use Taxonomy attachment workflows for owned relationship mutations.');
-        }
         TaxonomyMembershipGuard::assertRelationWritesAllowed();
 
         return parent::newPivotStatement();

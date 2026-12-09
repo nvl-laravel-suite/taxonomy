@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 use Nvl\Support\Config\PackageOptions;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 use Nvl\Taxonomy\Definitions\Tables\TaxonomyTables;
 
 /**
@@ -113,13 +112,13 @@ final class TaxonomyConfiguration
     /**
      * Return the stable distributed-lock key for one owner vocabulary set.
      */
-    public static function attachmentLockName(OwnershipBoundary $boundary, Model $owner, string $taxonomy): string
+    public static function attachmentLockName(Model $owner, string $taxonomy): string
     {
-        return 'nvl:taxonomy:attachments:'.$boundary->key('taxonomy.terms', hash('sha256', implode('|', [
+        return 'nvl:taxonomy:attachments:'.hash('sha256', implode('|', [
             $owner->getMorphClass(),
             self::modelIdentifier($owner),
             $taxonomy,
-        ])));
+        ]));
     }
 
     /**

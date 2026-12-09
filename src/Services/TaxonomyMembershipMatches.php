@@ -9,8 +9,6 @@ use Illuminate\Support\Str;
 use Nvl\Taxonomy\Enums\TaxonomyMembershipMode;
 use Nvl\Taxonomy\Models\MembershipMatch;
 use Nvl\Taxonomy\Models\Term;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Support\TaxonomyMembershipProposal;
 
@@ -22,7 +20,6 @@ use Nvl\Taxonomy\Support\TaxonomyMembershipProposal;
 final readonly class TaxonomyMembershipMatches
 {
     public function __construct(
-        private TaxonomyBoundary $boundary,
         private TaxonomyOwnerRegistry $owners,
     ) {}
 
@@ -30,9 +27,7 @@ final readonly class TaxonomyMembershipMatches
     public function store(Model $owner, string $taxonomy, TaxonomyMembershipProposal $proposal, TaxonomyMembershipMode $mode): void
     {
         $model = new MembershipMatch;
-        $scope = TaxonomyOwnership::declared() ? $this->boundary->attributes('taxonomy.membership_matches') : [];
         $identity = [
-            ...$scope,
             'owner_type' => $this->owners->aliasFor($owner),
             'owner_id' => TaxonomyConfiguration::modelIdentifier($owner),
             'taxonomy' => $taxonomy,

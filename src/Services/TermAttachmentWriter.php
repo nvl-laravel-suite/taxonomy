@@ -11,14 +11,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\OwnershipModelPersistence;
 use Nvl\Taxonomy\Enums\TaxonomyMembershipMode;
 use Nvl\Taxonomy\Enums\TaxonomyMembershipOperation;
 use Nvl\Taxonomy\Exceptions\InvalidTermOperationException;
 use Nvl\Taxonomy\Models\Term;
 use Nvl\Taxonomy\Models\Termable;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Support\TaxonomyDefinition;
 use Nvl\Taxonomy\Support\TaxonomyMembershipProposal;
@@ -38,8 +35,6 @@ final readonly class TermAttachmentWriter
         private TaxonomyRegistry $taxonomies,
         private TaxonomyOwnerRegistry $owners,
         private TermResolver $terms,
-        private OwnershipBoundary $boundary,
-        private OwnershipModelPersistence $persistence,
         private TaxonomyMembershipGuard $guard,
     ) {}
 
@@ -50,9 +45,7 @@ final readonly class TermAttachmentWriter
      */
     public function sync(Model $owner, string $taxonomy, array $references, Authenticatable|SystemActor $actor): void
     {
-        $this->persist($owner, function (Model $canonical) use ($taxonomy, $references, $actor): void {
-            $this->syncRecords($canonical, $taxonomy, $references, $actor, TaxonomyMembershipOperation::Sync);
-        });
+        $this->syncRecords($owner, $taxonomy, $references, $actor, TaxonomyMembershipOperation::Sync);
     }
 
     /**
@@ -62,35 +55,12 @@ final readonly class TermAttachmentWriter
      */
     public function reconcile(Model $owner, string $taxonomy, TaxonomyMembershipProposal $proposal, Authenticatable|SystemActor $actor): TaxonomyMembershipMode
     {
-        $mode = TaxonomyMembershipMode::Shadow;
-        $this->persist($owner, function (Model $canonical) use ($taxonomy, $proposal, $actor, &$mode): void {
-            $mode = $this->syncRecords($canonical, $taxonomy, $proposal->terms, $actor, TaxonomyMembershipOperation::Reconcile, $proposal->source);
-        });
-
-        return $mode;
+        return $this->syncRecords($owner, $taxonomy, $proposal->terms, $actor, TaxonomyMembershipOperation::Reconcile, $proposal->source);
     }
 
     public function assertOwnerCapability(Model $owner, string $taxonomy): void
     {
         $this->context($owner, $taxonomy, lock: true);
-    }
-
-    /** Run one write under the owner's actual host source lease when ownership is declared.
-     * @param  \Closure(Model): void  $write
-     */
-    private function persist(Model $owner, \Closure $write): void
-    {
-        if (! TaxonomyOwnership::declared()) {
-            $write($owner);
-
-            return;
-        }
-        $canonical = $this->owners->resolve($owner, lock: true);
-        $this->persistence->save($canonical, static function () use ($canonical, $write): bool {
-            $write($canonical);
-
-            return true;
-        });
     }
 
     /** Review and persist the admitted attachment set and its exact provenance.
@@ -170,7 +140,6 @@ final readonly class TermAttachmentWriter
             }
             $rows[] = [
                 'id' => (string) Str::uuid(),
-                ...(TaxonomyOwnership::declared() ? $this->boundary->attributes('taxonomy.attachments') : []),
                 'term_id' => $termId,
                 'termable_type' => $ownerAlias,
                 'termable_id' => $ownerId,
@@ -198,17 +167,15 @@ final readonly class TermAttachmentWriter
      */
     public function append(Model $owner, string $taxonomy, array $references, Authenticatable|SystemActor $actor): void
     {
-        $this->persist($owner, function (Model $canonical) use ($taxonomy, $references, $actor): void {
-            [, $ownerAlias, $ownerId] = $this->context($canonical, $taxonomy, lock: true);
-            $current = $this->ownerQuery($ownerAlias, $ownerId, $taxonomy)
-                ->orderBy('position')
-                ->orderBy('term_id')
-                ->pluck('term_id')
-                ->filter(static fn (mixed $id): bool => is_string($id))
-                ->values()
-                ->all();
-            $this->syncRecords($canonical, $taxonomy, [...$current, ...$references], $actor, TaxonomyMembershipOperation::Attach, touched: $references);
-        });
+        [, $ownerAlias, $ownerId, $canonical] = $this->context($owner, $taxonomy, lock: true);
+        $current = $this->ownerQuery($ownerAlias, $ownerId, $taxonomy)
+            ->orderBy('position')
+            ->orderBy('term_id')
+            ->pluck('term_id')
+            ->filter(static fn (mixed $id): bool => is_string($id))
+            ->values()
+            ->all();
+        $this->syncRecords($canonical, $taxonomy, [...$current, ...$references], $actor, TaxonomyMembershipOperation::Attach, touched: $references);
     }
 
     /**
@@ -218,12 +185,7 @@ final readonly class TermAttachmentWriter
      */
     public function detach(Model $owner, string $taxonomy, array $references, Authenticatable|SystemActor $actor): int
     {
-        $deleted = 0;
-        $this->persist($owner, function (Model $canonical) use ($taxonomy, $references, $actor, &$deleted): void {
-            $deleted = $this->detachRecords($canonical, $taxonomy, $references, $actor);
-        });
-
-        return $deleted;
+        return $this->detachRecords($owner, $taxonomy, $references, $actor);
     }
 
     /** Remove admitted attachments while the source lease remains active; survivors keep their sources.
@@ -293,16 +255,11 @@ final readonly class TermAttachmentWriter
      */
     private function ownerQuery(string $ownerAlias, string $ownerId, string $taxonomy)
     {
-        $query = DB::connection(TermModelRegistry::newInstance()->getConnectionName())
+        return DB::connection(TermModelRegistry::newInstance()->getConnectionName())
             ->table((new Termable)->getTable())
             ->where('termable_type', $ownerAlias)
             ->where('termable_id', $ownerId)
             ->where('taxonomy', $taxonomy);
-        if (TaxonomyOwnership::declared()) {
-            $query->where('owner_scope_key', $this->boundary->attributes('taxonomy.attachments')['owner_scope_key']);
-        }
-
-        return $query;
     }
 
     /**

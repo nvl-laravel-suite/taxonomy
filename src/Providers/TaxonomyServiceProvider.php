@@ -7,21 +7,15 @@ namespace Nvl\Taxonomy\Providers;
 use Illuminate\Container\Container;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
-use Nvl\Ownership\Services\OwnershipAdoptionRegistry;
 use Nvl\Support\Doctor\PackageDoctorContributor;
 use Nvl\Support\Globals\GlobalNames;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipIntegratedProvider;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 use Nvl\Support\Providers\SupportServiceProvider;
 use Nvl\Support\Traits\MergesPackageConfiguration;
 use Nvl\Support\Traits\RegistersNamespacedResources;
 use Nvl\Taxonomy\Console\Commands;
 use Nvl\Taxonomy\Contracts\TaxonomyBatchAuthorization;
 use Nvl\Taxonomy\Contracts\TaxonomyCatalogAuthorization;
-use Nvl\Taxonomy\Ownership\TaxonomyAdoptionAdapter as OwnershipTaxonomyAdoptionAdapter;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
-use Nvl\Taxonomy\Ownership\TaxonomyResourceRegistrar;
 use Nvl\Taxonomy\Services\RegisteredTaxonomyBatchAuthorization;
 use Nvl\Taxonomy\Services\RegisteredTaxonomyCatalogAuthorization;
 use Nvl\Taxonomy\Services\TaxonomyDoctor;
@@ -34,7 +28,7 @@ use Nvl\Translatable\Services\TranslationResourceRegistry;
 /**
  * Registers taxonomy configuration, registries, commands, migrations, and integration resources.
  */
-final class TaxonomyServiceProvider extends ServiceProvider implements OwnershipIntegratedProvider
+final class TaxonomyServiceProvider extends ServiceProvider
 {
     use MergesPackageConfiguration;
     use RegistersNamespacedResources;
@@ -70,7 +64,6 @@ final class TaxonomyServiceProvider extends ServiceProvider implements Ownership
         });
         $this->app->singleton(TaxonomyOwnerRegistry::class, function (Container $app): TaxonomyOwnerRegistry {
             $registry = new TaxonomyOwnerRegistry(
-                $app->make(OwnershipBoundary::class),
                 $app->make(OwnerRegistry::class),
             );
             $configuredOwners = config('nvl-taxonomy.owners', []);
@@ -108,10 +101,6 @@ final class TaxonomyServiceProvider extends ServiceProvider implements Ownership
         $this->publishes([
             __DIR__.'/../../lang' => lang_path('vendor/nvl-taxonomy'),
         ], 'nvl-taxonomy-translations');
-        $this->app->make(TaxonomyResourceRegistrar::class)->register($this->app->make(OwnershipResourceRegistry::class));
-        if ($this->app->bound(OwnershipAdoptionRegistry::class)) {
-            $this->app->make(OwnershipAdoptionRegistry::class)->register('taxonomy', OwnershipTaxonomyAdoptionAdapter::class);
-        }
         foreach ($taxonomies->all() as $definition) {
             $unknownOwners = $owners->unknownReferences($definition->allowedOwners);
 

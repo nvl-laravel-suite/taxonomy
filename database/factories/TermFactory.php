@@ -26,28 +26,6 @@ final class TermFactory extends Factory
     }
 
     /**
-     * Prepare native parent and owner facts after Laravel expands relationships.
-     *
-     * @internal
-     */
-    public function configure(): static
-    {
-        $expandRelationships = true;
-
-        return $this->state(function () use (&$expandRelationships): array {
-            $expandRelationships = $this->expandRelationships;
-
-            return [];
-        })->afterMaking(function (Term $model) use (&$expandRelationships): void {
-            if (! $expandRelationships) {
-                return;
-            }
-
-            FactoryGuard::root($model, 'taxonomy.terms');
-        });
-    }
-
-    /**
      * Define the fixture's persisted attributes.
      *
      * @return array<model-property<Term>, mixed>

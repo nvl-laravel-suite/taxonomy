@@ -17,8 +17,6 @@ use Nvl\Taxonomy\Exceptions\AmbiguousTermReferenceException;
 use Nvl\Taxonomy\Exceptions\ClosedVocabularyException;
 use Nvl\Taxonomy\Exceptions\DuplicateSiblingSlugException;
 use Nvl\Taxonomy\Models\Term;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Support\SlugGenerator;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
@@ -39,7 +37,6 @@ final readonly class TermResolver
         private SlugGenerator $slugs,
         private ContentLocale $contentLocale,
         private TermWriter $writer,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
         private TaxonomyActorPolicy $actors,
     ) {}
@@ -172,18 +169,10 @@ final readonly class TermResolver
             $candidate = $byId->get($modelReferenceId);
 
             if (! $candidate instanceof Term) {
-                if (TaxonomyOwnership::declared()) {
-                    throw TaxonomyOwnership::violation(
-                        "Term [{$modelReferenceId}] is unavailable in the current owner boundary.",
-                    );
-                }
-
                 throw new InvalidArgumentException(
                     "Term [{$modelReferenceId}] no longer exists in taxonomy [{$taxonomy}].",
                 );
             }
-
-            $this->boundary->assertRecord($candidate, 'taxonomy.terms');
 
             $resolved[$candidate->id] = $candidate;
         }

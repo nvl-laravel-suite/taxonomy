@@ -6,11 +6,11 @@ namespace Nvl\Taxonomy\Tests;
 
 use Illuminate\Foundation\Application;
 
-/** Exercises the optional-runtime boundary without loading Tenancy's provider. */
+/** Exercises the standalone package boundary with only required providers. */
 abstract class StandaloneTestCase extends TestCase
 {
     /**
-     * Keep only required package providers and Core's inert tenancy services.
+     * Keep only required package providers.
      *
      * @param  Application  $app
      * @return list<class-string>

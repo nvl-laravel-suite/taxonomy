@@ -205,7 +205,6 @@
             "file": "src/Events/TermChanged.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -222,7 +221,6 @@
             "file": "src/Events/TermMerged.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -455,16 +453,9 @@
             "kind": "class",
             "file": "src/Models/MembershipMatch.php",
             "methods": [
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
-                "newQueryForRestoration",
-                "owner",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "owner"
             ],
             "properties": [
                 "id",
@@ -472,7 +463,6 @@
                 "mode",
                 "owner",
                 "owner_id",
-                "owner_scope_key",
                 "owner_type",
                 "proposal",
                 "source",
@@ -488,12 +478,10 @@
                 "ancestors",
                 "attachments",
                 "children",
-                "delete",
                 "descendants",
                 "displayDescription",
                 "displayName",
                 "entries",
-                "fresh",
                 "getAllTranslations",
                 "getAvailableLocales",
                 "getConnectionName",
@@ -504,15 +492,10 @@
                 "getTranslation",
                 "hasTranslation",
                 "isTranslatableAttribute",
-                "newQueryForRestoration",
                 "orderByTranslated",
-                "ownershipDefinition",
                 "parent",
-                "refresh",
-                "refreshForUpdate",
                 "resolveRouteBinding",
                 "resolveTranslation",
-                "save",
                 "scopeOrderByTranslated",
                 "scopeOrdered",
                 "scopeWhereTranslated",
@@ -541,7 +524,6 @@
                 "created_at",
                 "id",
                 "meta",
-                "owner_scope_key",
                 "parent",
                 "parent_id",
                 "parent_key",
@@ -560,15 +542,8 @@
             "kind": "class",
             "file": "src/Models/TermTranslation.php",
             "methods": [
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save",
                 "term"
             ],
             "properties": [
@@ -577,7 +552,6 @@
                 "id",
                 "locale",
                 "name",
-                "owner_scope_key",
                 "term",
                 "term_id",
                 "updated_at"
@@ -588,15 +562,8 @@
             "kind": "class",
             "file": "src/Models/Termable.php",
             "methods": [
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save",
                 "term",
                 "termable"
             ],
@@ -605,7 +572,6 @@
                 "id",
                 "member_position",
                 "membership_source",
-                "owner_scope_key",
                 "position",
                 "taxonomy",
                 "term",

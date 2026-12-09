@@ -10,8 +10,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Nvl\Taxonomy\Models\Term;
 use Nvl\Taxonomy\Models\TermTranslation;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
 use Nvl\Translatable\Services\ContentLocale;
 
@@ -28,7 +26,6 @@ final readonly class TaxonomyTree
     public function __construct(
         private TaxonomyRegistry $taxonomies,
         private ContentLocale $contentLocale,
-        private TaxonomyBoundary $boundary,
     ) {}
 
     /**
@@ -68,9 +65,9 @@ final readonly class TaxonomyTree
         $definition = $this->taxonomies->get($taxonomy);
         $modelClass = $definition->model;
         $prototype = new $modelClass;
-        $query = $this->boundary->query($modelClass::query()
+        $query = $modelClass::query()
             ->where('taxonomy', $taxonomy)
-            ->ordered($taxonomy), 'taxonomy.terms');
+            ->ordered($taxonomy);
         if ($limit !== null) {
             $query->limit($limit + 1);
         }
@@ -80,9 +77,6 @@ final readonly class TaxonomyTree
             ->query()->fromSub($query->toBase(), 'nvl_visible_terms')
             ->leftJoin($translation->getTable().' as nvl_tree_copy', function (JoinClause $join): void {
                 $join->on('nvl_tree_copy.term_id', '=', 'nvl_visible_terms.id');
-                if (TaxonomyOwnership::declared()) {
-                    $join->on('nvl_tree_copy.owner_scope_key', '=', 'nvl_visible_terms.owner_scope_key');
-                }
             })
             ->select('nvl_visible_terms.*')
             ->addSelect([
@@ -118,9 +112,6 @@ final readonly class TaxonomyTree
                     'name' => $attributes['nvl_translation_name'],
                     'description' => $attributes['nvl_translation_description'],
                 ];
-                if (TaxonomyOwnership::declared()) {
-                    $copy['owner_scope_key'] = $attributes['owner_scope_key'];
-                }
                 $loadedTranslations = $termsById[$id]->getRelation('translations');
                 if (! $loadedTranslations instanceof Collection) {
                     throw new \LogicException('A taxonomy tree must retain its loaded translations.');

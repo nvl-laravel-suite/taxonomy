@@ -14,7 +14,6 @@ use Nvl\Taxonomy\Contracts\TaxonomyBatchAuthorization;
 use Nvl\Taxonomy\Exceptions\TaxonomyBatchReadException;
 use Nvl\Taxonomy\Models\Term;
 use Nvl\Taxonomy\Models\Termable;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
 
 /**
@@ -24,8 +23,8 @@ use Nvl\Taxonomy\Support\TaxonomyRegistry;
  */
 final readonly class TaxonomyBatchQueryBuilder
 {
-    /** Retain canonical ownership and registered vocabulary definitions. */
-    public function __construct(private OwnershipBoundary $boundary, private TaxonomyRegistry $vocabularies) {}
+    /** Retain registered vocabulary definitions. */
+    public function __construct(private TaxonomyRegistry $vocabularies) {}
 
     /**
      * Return the registered term model with retained scopes and nested private policy.
@@ -39,7 +38,7 @@ final readonly class TaxonomyBatchQueryBuilder
         if ($prototype->getConnection() !== TermModelRegistry::newInstance()->getConnection()) {
             throw new TaxonomyBatchReadException('Registered taxonomy terms must share the canonical package connection.');
         }
-        $query = $this->boundary->query($prototype->newQuery()->withoutEagerLoads(), 'taxonomy.terms');
+        $query = $prototype->newQuery()->withoutEagerLoads();
         TaxonomyBatchOwnerAdmission::exactText($query, $prototype->qualifyColumn('taxonomy'), $vocabulary);
         $query->where(fn (Builder $nested) => $policy->scopeTerms($actor, $nested, [$vocabulary]));
         if ($host !== null) {
@@ -59,7 +58,7 @@ final readonly class TaxonomyBatchQueryBuilder
             throw new TaxonomyBatchReadException('Taxonomy batch reads require SQLite or PostgreSQL window support.');
         }
 
-        return $this->boundary->query($query, 'taxonomy.attachments');
+        return $query;
     }
 
     /**

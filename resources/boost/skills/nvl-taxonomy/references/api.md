@@ -252,9 +252,8 @@ public static function tryFrom(string|int $value): ?static
 ## Nvl\Taxonomy\Events\TermChanged
 
 ```text
-final readonly class Nvl\Taxonomy\Events\TermChanged implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final readonly class Nvl\Taxonomy\Events\TermChanged implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $termId, string $taxonomy, Nvl\Taxonomy\Enums\TermChangeOperation $operation, int $revision, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly Nvl\Taxonomy\Enums\TermChangeOperation $operation
 public readonly int $revision
@@ -266,9 +265,8 @@ public readonly string $termId
 ## Nvl\Taxonomy\Events\TermMerged
 
 ```text
-final readonly class Nvl\Taxonomy\Events\TermMerged implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final readonly class Nvl\Taxonomy\Events\TermMerged implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $sourceId, string $destinationId, string $taxonomy, int $destinationRevision): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly string $destinationId
 public readonly int $destinationRevision
@@ -512,26 +510,12 @@ public function translationParameters(): array
 ## Nvl\Taxonomy\Models\MembershipMatch
 
 ```text
-final class Nvl\Taxonomy\Models\MembershipMatch extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
+final class Nvl\Taxonomy\Models\MembershipMatch extends Illuminate\Database\Eloquent\Model
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Taxonomy\Models\MembershipMatch>
 public function owner(): Illuminate\Database\Eloquent\Relations\MorphTo
 @return MorphTo<Model, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\MorphTo<Illuminate\Database\Eloquent\Model, $this>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public mixed $timestamps=false
 @property string $id
 @property CarbonImmutable $matched_at
@@ -541,7 +525,6 @@ resolved @property Nvl\Taxonomy\Enums\TaxonomyMembershipMode $mode
 @property-read Model $owner
 resolved @property-read Illuminate\Database\Eloquent\Model $owner
 @property string $owner_id
-@property (string | null) $owner_scope_key
 @property string $owner_type
 @property list<string> $proposal
 @property string $source
@@ -551,7 +534,7 @@ resolved @property-read Illuminate\Database\Eloquent\Model $owner
 ## Nvl\Taxonomy\Models\Term
 
 ```text
-class Nvl\Taxonomy\Models\Term extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable, Nvl\Translatable\Contracts\TranslatableModel
+class Nvl\Taxonomy\Models\Term extends Illuminate\Database\Eloquent\Model implements Nvl\Translatable\Contracts\TranslatableModel
 public const int MAXIMUM_POSITION=2147483647
 public function ancestors(): Illuminate\Database\Eloquent\Collection
 @return Collection<int, static>
@@ -562,9 +545,6 @@ resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Taxonomy\Mod
 public function children(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<static, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Taxonomy\Models\Term, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
 public function descendants(): Illuminate\Database\Eloquent\Collection
 @return Collection<int, static>
 resolved @return Illuminate\Database\Eloquent\Collection<int, Nvl\Taxonomy\Models\Term>
@@ -575,8 +555,6 @@ public function entries(string $type): Illuminate\Database\Eloquent\Relations\Mo
 resolved @param class-string<Illuminate\Database\Eloquent\Model> $type
 @return MorphToMany<Model, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\MorphToMany<Illuminate\Database\Eloquent\Model, $this>
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getAllTranslations(): Illuminate\Database\Eloquent\Collection
 @return Collection<int, Model>
 resolved @return Illuminate\Database\Eloquent\Collection<int, Illuminate\Database\Eloquent\Model>
@@ -592,22 +570,13 @@ public function getTranslatedAttributes(?string $locale=null): array
 public function getTranslation(?string $locale=null, bool $withFallback=true): ?Illuminate\Database\Eloquent\Model
 public function hasTranslation(?string $locale=null): bool
 public function isTranslatableAttribute(string $key): bool
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Taxonomy\Models\Term>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
 public function parent(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<static, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Taxonomy\Models\Term, $this>
-public function refresh(): static
-public function refreshForUpdate(): static
 public function resolveRouteBinding(mixed $value, mixed $field=null): ?Nvl\Taxonomy\Models\Term
 @param mixed $value
 @param (string | null) $field
 public function resolveTranslation(string $field, ?string $locale=null): Nvl\Translatable\TranslationResolution
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public function scopeOrderByTranslated(Illuminate\Database\Eloquent\Builder $query, string $field, string $direction="asc", ?string $locale=null): Illuminate\Database\Eloquent\Builder
 @param Builder<static> $query
 resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Taxonomy\Models\Term> $query
@@ -679,7 +648,6 @@ resolved @property-read Illuminate\Database\Eloquent\Collection<int, Nvl\Taxonom
 resolved @property (Illuminate\Support\Carbon | null) $created_at
 @property string $id
 @property (array<string, mixed> | null) $meta
-@property (string | null) $owner_scope_key
 @property-read (Term | null) $parent
 resolved @property-read (Nvl\Taxonomy\Models\Term | null) $parent
 @property (string | null) $parent_id
@@ -697,23 +665,9 @@ resolved @property (Illuminate\Support\Carbon | null) $updated_at
 ## Nvl\Taxonomy\Models\TermTranslation
 
 ```text
-final class Nvl\Taxonomy\Models\TermTranslation extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
+final class Nvl\Taxonomy\Models\TermTranslation extends Illuminate\Database\Eloquent\Model
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Taxonomy\Models\TermTranslation>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public function term(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Term, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Taxonomy\Models\Term, $this>
@@ -723,7 +677,6 @@ resolved @property (Illuminate\Support\Carbon | null) $created_at
 @property string $id
 @property string $locale
 @property string $name
-@property (string | null) $owner_scope_key
 @property-read Term $term
 resolved @property-read Nvl\Taxonomy\Models\Term $term
 @property string $term_id
@@ -734,23 +687,9 @@ resolved @property (Illuminate\Support\Carbon | null) $updated_at
 ## Nvl\Taxonomy\Models\Termable
 
 ```text
-final class Nvl\Taxonomy\Models\Termable extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
+final class Nvl\Taxonomy\Models\Termable extends Illuminate\Database\Eloquent\Model
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Taxonomy\Models\Termable>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public function term(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Term, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Taxonomy\Models\Term, $this>
@@ -762,7 +701,6 @@ resolved @property (Illuminate\Support\Carbon | null) $created_at
 @property string $id
 @property (int | null) $member_position
 @property (string | null) $membership_source
-@property (string | null) $owner_scope_key
 @property int $position
 @property string $taxonomy
 @property-read Term $term
@@ -780,7 +718,7 @@ resolved @property (Illuminate\Support\Carbon | null) $updated_at
 
 ```text
 final readonly class Nvl\Taxonomy\Services\TaxonomyAssignments
-public function __construct(Nvl\Taxonomy\Services\TermAttachmentWriter $attachments, Nvl\Taxonomy\Ownership\TaxonomyBoundary $boundary, Nvl\Taxonomy\Services\TaxonomyActorPolicy $actors, Nvl\Taxonomy\Services\TaxonomyOwnerRegistry $owners, Nvl\Taxonomy\Services\TaxonomyMembershipMatches $matches): mixed
+public function __construct(Nvl\Taxonomy\Services\TermAttachmentWriter $attachments, Nvl\Taxonomy\Services\TaxonomyActorPolicy $actors, Nvl\Taxonomy\Services\TaxonomyOwnerRegistry $owners, Nvl\Taxonomy\Services\TaxonomyMembershipMatches $matches): mixed
 public function attach(Illuminate\Database\Eloquent\Model $owner, string $taxonomy, array $terms, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): void
 @param list<(Term | string)> $terms
 resolved @param list<(Nvl\Taxonomy\Models\Term | string)> $terms
@@ -797,7 +735,7 @@ resolved @param list<(Nvl\Taxonomy\Models\Term | string)> $terms
 
 ```text
 final readonly class Nvl\Taxonomy\Services\TaxonomyMemberOrder
-public function __construct(Nvl\Taxonomy\Services\TaxonomyBatchQueryBuilder $queries, Nvl\Taxonomy\Contracts\TaxonomyCatalogAuthorization $catalog, Nvl\Taxonomy\Contracts\TaxonomyBatchAuthorization $policy, Nvl\Taxonomy\Services\TaxonomyActorPolicy $actors, Nvl\Support\Ownership\Contracts\OwnershipModelPersistence $persistence, Nvl\Taxonomy\Services\TaxonomyMembershipGuard $guard): mixed
+public function __construct(Nvl\Taxonomy\Services\TaxonomyBatchQueryBuilder $queries, Nvl\Taxonomy\Contracts\TaxonomyCatalogAuthorization $catalog, Nvl\Taxonomy\Contracts\TaxonomyBatchAuthorization $policy, Nvl\Taxonomy\Services\TaxonomyActorPolicy $actors, Nvl\Taxonomy\Services\TaxonomyMembershipGuard $guard): mixed
 public function read(string $taxonomy, string $termId, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, int $perPage=100, int $page=1): Illuminate\Contracts\Pagination\Paginator
 @return Paginator<int, Termable>
 resolved @return Illuminate\Contracts\Pagination\Paginator<int, Nvl\Taxonomy\Models\Termable>
@@ -809,7 +747,7 @@ public function reorder(string $taxonomy, string $termId, array $positions, Illu
 
 ```text
 final class Nvl\Taxonomy\Services\TaxonomyOwnerRegistry
-public function __construct(Nvl\Taxonomy\Ownership\TaxonomyBoundary $boundary, Nvl\Support\OwnerRegistry $identitiesRegistry): mixed
+public function __construct(Nvl\Support\OwnerRegistry $identitiesRegistry): mixed
 public function aliasFor(Illuminate\Database\Eloquent\Model $owner): string
 public function all(): array
 @return array<string, class-string<Model>>
@@ -853,7 +791,7 @@ resolved @return Illuminate\Database\Eloquent\Collection<int, Nvl\Taxonomy\Model
 
 ```text
 final readonly class Nvl\Taxonomy\Services\TaxonomyTerms
-public function __construct(Nvl\Taxonomy\Services\TermWriter $writer, Nvl\Taxonomy\Support\TaxonomyRegistry $taxonomies, Nvl\Taxonomy\Services\TermModelResolver $terms, Nvl\Taxonomy\Services\TermHierarchy $hierarchy, Nvl\Taxonomy\Services\TermMergeValidator $validator, Nvl\Taxonomy\Services\TaxonomyOwnerRegistry $owners, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Taxonomy\Services\TaxonomyActorPolicy $actors, Nvl\Taxonomy\Services\TaxonomyMembershipGuard $guard): mixed
+public function __construct(Nvl\Taxonomy\Services\TermWriter $writer, Nvl\Taxonomy\Support\TaxonomyRegistry $taxonomies, Nvl\Taxonomy\Services\TermModelResolver $terms, Nvl\Taxonomy\Services\TermHierarchy $hierarchy, Nvl\Taxonomy\Services\TermMergeValidator $validator, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Taxonomy\Services\TaxonomyActorPolicy $actors, Nvl\Taxonomy\Services\TaxonomyMembershipGuard $guard): mixed
 public function create(array $attributes, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): Nvl\Taxonomy\Models\Term
 @param array<string, mixed> $attributes
 public function delete(Nvl\Taxonomy\Models\Term|string $term, int $expectedRevision, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Taxonomy\Enums\DeleteTermStrategy $strategy=\Nvl\Taxonomy\Enums\DeleteTermStrategy::Restrict, ?string $reparentTo=null): bool

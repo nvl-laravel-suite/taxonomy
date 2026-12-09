@@ -8,8 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use InvalidArgumentException;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 
 /**
  * Resolves capability references and native morph identities for Taxonomy owners.
@@ -23,7 +21,6 @@ final class TaxonomyOwnerRegistry
 
     /** Create the canonical owner registry. */
     public function __construct(
-        private readonly OwnershipBoundary $boundary,
         private readonly OwnerRegistry $identitiesRegistry,
     ) {}
 
@@ -120,7 +117,7 @@ final class TaxonomyOwnerRegistry
             || $owner->getKeyType() !== $canonical->getKeyType()
             || $owner->isDirty($canonical->getKeyName())
             || (string) $key !== (string) $identifier) {
-            throw TaxonomyOwnership::violation('Taxonomy owners must be persisted canonical records.');
+            throw new InvalidArgumentException('Taxonomy owners must be persisted canonical records.');
         }
         if ($canonical->getConnection() !== TermModelRegistry::newInstance()->getConnection()) {
             throw new InvalidArgumentException('Taxonomy owners must share the Taxonomy connection.');
@@ -130,12 +127,6 @@ final class TaxonomyOwnerRegistry
         if ($withTrashed) {
             $query->withoutGlobalScope(SoftDeletingScope::class);
         }
-        $resource = null;
-
-        if (TaxonomyOwnership::declared()) {
-            $resource = TaxonomyOwnership::resource($owner);
-            $this->boundary->query($query, $resource);
-        }
 
         if ($lock) {
             $query->lockForUpdate();
@@ -144,15 +135,7 @@ final class TaxonomyOwnerRegistry
         $resolved = $query->first();
 
         if (! $resolved instanceof Model) {
-            if (TaxonomyOwnership::declared()) {
-                throw TaxonomyOwnership::violation('The canonical taxonomy owner is unavailable.');
-            }
-
             throw new InvalidArgumentException('The canonical taxonomy owner is unavailable.');
-        }
-
-        if ($resource !== null) {
-            $this->boundary->assertRecord($resolved, $resource);
         }
 
         return $resolved;

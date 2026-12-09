@@ -10,7 +10,6 @@ use Nvl\Support\Enums\SystemActor;
 use Nvl\Taxonomy\Enums\DeleteTermStrategy;
 use Nvl\Taxonomy\Exceptions\StaleTermVersionException;
 use Nvl\Taxonomy\Exceptions\UnsafeTermDeletionException;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
 use Nvl\Taxonomy\Services\TaxonomyTerms;
 use Nvl\Taxonomy\Services\TermModelRegistry;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
@@ -33,17 +32,8 @@ final class PruneOrphansCommand extends Command
     /**
      * Safely prune eligible orphan leaves in bounded chunks.
      */
-    public function handle(TaxonomyTerms $terms, TaxonomyRegistry $taxonomies, OwnershipBoundary $boundary): int
+    public function handle(TaxonomyTerms $terms, TaxonomyRegistry $taxonomies): int
     {
-        return $this->handleForOwner($terms, $taxonomies, $boundary);
-    }
-
-    /** Prune the current owner without mistaking foreign attachments for absence. */
-    private function handleForOwner(
-        TaxonomyTerms $terms,
-        TaxonomyRegistry $taxonomies,
-        OwnershipBoundary $boundary,
-    ): int {
         $query = TermModelRegistry::query()
             ->whereDoesntHave('attachments')
             ->whereDoesntHave('children');
@@ -83,7 +73,7 @@ final class PruneOrphansCommand extends Command
             return self::FAILURE;
         }
 
-        $lockKey = 'nvl:taxonomy:prune:'.$boundary->key('taxonomy.terms', 'prune:'.(is_string($taxonomy) ? $taxonomy : '*'));
+        $lockKey = 'nvl:taxonomy:prune:prune:'.(is_string($taxonomy) ? $taxonomy : '*');
         $lock = TaxonomyConfiguration::lock($lockKey, 3600);
 
         if (! $lock->get()) {

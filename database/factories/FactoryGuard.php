@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace Nvl\Taxonomy\Database\Factories;
 
-use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 
 /**
- * Checks fixture identities against native persistence and native ownership admission.
+ * Checks fixture identities against native persistence.
  *
  * @internal
  */
@@ -39,11 +35,6 @@ final class FactoryGuard
         }
         if ($parent->getConnection() !== $child->getConnection()) {
             throw new InvalidArgumentException('Factory parents and children require the same effective connection.');
-        }
-        if (TaxonomyOwnership::declared()) {
-            $container = Container::getInstance();
-            $resource = $container->make(OwnershipResourceRegistry::class)->forModel($parent);
-            $container->make(OwnershipBoundary::class)->assertRecord($parent, $resource->key);
         }
     }
 
@@ -72,19 +63,10 @@ final class FactoryGuard
         return $owner;
     }
 
-    /** Apply admitted root ownership without activating or adopting Ownership. */
-    public static function root(Model $model, string $resource): void
-    {
-        if (TaxonomyOwnership::declared()) {
-            $model->forceFill(Container::getInstance()->make(OwnershipBoundary::class)->attributes($resource));
-        }
-    }
-
-    /** Copy persisted parent ownership after native admission. */
-    public static function inherit(Model $model, Model $parent, bool $withOwnershipKey = false): void
+    /** Validate the persisted parent before inheriting relationship context. */
+    public static function inherit(Model $model, Model $parent): void
     {
         self::parent($parent, $model);
-
     }
 
     private function __construct() {}

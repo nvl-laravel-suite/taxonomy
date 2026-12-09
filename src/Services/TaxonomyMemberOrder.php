@@ -10,13 +10,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\OwnershipModelPersistence;
 use Nvl\Taxonomy\Contracts\TaxonomyBatchAuthorization;
 use Nvl\Taxonomy\Contracts\TaxonomyCatalogAuthorization;
 use Nvl\Taxonomy\Enums\TaxonomyMembershipOperation;
 use Nvl\Taxonomy\Models\Term;
 use Nvl\Taxonomy\Models\Termable;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 
 /**
@@ -31,7 +29,6 @@ final readonly class TaxonomyMemberOrder
         private TaxonomyCatalogAuthorization $catalog,
         private TaxonomyBatchAuthorization $policy,
         private TaxonomyActorPolicy $actors,
-        private OwnershipModelPersistence $persistence,
         private TaxonomyMembershipGuard $guard,
     ) {}
 
@@ -73,16 +70,7 @@ final readonly class TaxonomyMemberOrder
         $connection = TermModelRegistry::newInstance()->getConnection();
         $connection->transaction(function () use ($taxonomy, $termId, $validated, $actor): void {
             [$term, $actor] = $this->admit($taxonomy, $termId, $actor, 'reorder-members', lock: true);
-            $persist = function () use ($term, $validated, $actor): bool {
-                $this->writePositions($term, $validated, $actor);
-
-                return true;
-            };
-            if (TaxonomyOwnership::declared()) {
-                $this->persistence->save($term, $persist);
-            } else {
-                $persist();
-            }
+            $this->writePositions($term, $validated, $actor);
         }, TaxonomyConfiguration::transactionAttempts());
     }
 

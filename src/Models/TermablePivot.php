@@ -8,11 +8,8 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
-use Nvl\Taxonomy\Concerns\GuardsOwnerScope;
 use Nvl\Taxonomy\Database\Factories\TermableFactory;
 use Nvl\Taxonomy\Definitions\Tables\TaxonomyTables;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Services\TaxonomyMembershipGuard;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 
@@ -21,21 +18,16 @@ use Nvl\Taxonomy\Support\TaxonomyConfiguration;
  */
 final class TermablePivot extends MorphPivot
 {
-    use GuardsOwnerScope;
-
     /** @use HasFactory<TermableFactory> */
     use HasFactory;
 
     use HasUuids;
 
-    /** Deny direct pivot persistence outside package workflows.
+    /** Refuse unreviewed relationship writes while a membership policy is bound.
      * @param  array<string,mixed>  $options
      */
     public function save(array $options = []): bool
     {
-        if (TaxonomyOwnership::declared()) {
-            throw new OwnershipViolation('Use Taxonomy attachment workflows.');
-        }
         TaxonomyMembershipGuard::assertRelationWritesAllowed();
 
         return parent::save($options);

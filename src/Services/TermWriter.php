@@ -9,12 +9,9 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Nvl\Support\Contracts\LocaleCatalog;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
 use Nvl\Taxonomy\Exceptions\DuplicateSiblingSlugException;
 use Nvl\Taxonomy\Exceptions\StaleTermVersionException;
 use Nvl\Taxonomy\Models\Term;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Support\SlugGenerator;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
@@ -41,8 +38,6 @@ final readonly class TermWriter
         private TaxonomyRegistry $taxonomies,
         private TermHierarchy $hierarchy,
         private SlugGenerator $slugs,
-        private OwnershipBoundary $boundary,
-        private OwnershipWriter $ownershipWriter,
     ) {}
 
     /**
@@ -57,17 +52,8 @@ final readonly class TermWriter
         $definition = $this->taxonomies->get($data['taxonomy']);
 
         $this->validate($data);
-        if (TaxonomyOwnership::declared()) {
-            $term = $this->ownershipWriter->create($definition->model, function (array $ownership) use ($definition, $data): Term {
-                $term = new ($definition->model)($this->baseAttributes($data));
-                $this->save($term->forceFill($ownership));
-
-                return $term;
-            });
-        } else {
-            $term = new ($definition->model)($this->baseAttributes($data));
-            $this->save($term->forceFill($this->boundary->attributes('taxonomy.terms')));
-        }
+        $term = new ($definition->model)($this->baseAttributes($data));
+        $this->save($term);
         $this->writeTranslations($term, $data['translations'], TranslationSyncMode::Replace);
 
         return $term->refresh()->load('translations');
@@ -89,7 +75,6 @@ final readonly class TermWriter
             throw new \InvalidArgumentException('Translation replacement requires an explicit locale map.');
         }
         $data = $this->normalize($data, true, $term);
-        $this->boundary->assertRecord($term, 'taxonomy.terms');
         if ($term->revision !== $data['expected_revision']) {
             throw StaleTermVersionException::forTerm($term->id);
         }

@@ -6,7 +6,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 use Nvl\Taxonomy\Contracts\TaxonomyBatchAuthorization;
 use Nvl\Taxonomy\Contracts\TaxonomyCatalogAuthorization;
 use Nvl\Taxonomy\Exceptions\CircularHierarchyException;
@@ -230,7 +229,7 @@ it('rejects substituted owner identities before assigning terms', function (stri
     };
 
     expect(fn () => app(TaxonomyAssignments::class)->sync($owner, 'tag', ['new-term'], SystemActor::Background))
-        ->toThrow(OwnershipViolation::class);
+        ->toThrow(InvalidArgumentException::class);
     expect(Term::query()->count())->toBe(0);
 })->with(['table', 'key', 'connection']);
 

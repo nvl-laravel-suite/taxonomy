@@ -11,10 +11,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
-use Nvl\Support\Ownership\ValueObjects\OwnershipDefinition;
-use Nvl\Taxonomy\Concerns\GuardsOwnerScope;
 use Nvl\Taxonomy\Database\Factories\TermableFactory;
 use Nvl\Taxonomy\Definitions\Tables\TaxonomyTables;
 use Nvl\Taxonomy\Services\TermModelRegistry;
@@ -24,7 +20,6 @@ use Nvl\Taxonomy\Support\TaxonomyConfiguration;
  * Represents one polymorphic attachment row in the configured termables table.
  *
  * @property string $id
- * @property string|null $owner_scope_key Canonical owner scope inherited from the owner and term.
  * @property string $term_id
  * @property string $termable_type
  * @property int|string $termable_id
@@ -39,17 +34,8 @@ use Nvl\Taxonomy\Support\TaxonomyConfiguration;
  *
  * @api
  */
-final class Termable extends Model implements Ownable
+final class Termable extends Model
 {
-    use GuardsOwnerScope;
-    use HasOwnership;
-
-    /** Explicit host subclasses opt roots into ownership; dependent metadata is fixed by the registrar. */
-    public static function ownershipDefinition(): OwnershipDefinition
-    {
-        return OwnershipDefinition::unscoped();
-    }
-
     /** @use HasFactory<TermableFactory> */
     use HasFactory;
 

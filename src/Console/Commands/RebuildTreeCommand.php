@@ -6,7 +6,6 @@ namespace Nvl\Taxonomy\Console\Commands;
 
 use Illuminate\Console\Command;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
 use Nvl\Taxonomy\Services\TaxonomyTerms;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 
@@ -24,13 +23,7 @@ final class RebuildTreeCommand extends Command
     /**
      * Preview and optionally normalize sibling positions.
      */
-    public function handle(TaxonomyTerms $terms, OwnershipBoundary $boundary): int
-    {
-        return $this->handleForOwner($terms, $boundary);
-    }
-
-    /** Rebuild the current owner's tree under an owner-keyed process lock. */
-    private function handleForOwner(TaxonomyTerms $terms, OwnershipBoundary $boundary): int
+    public function handle(TaxonomyTerms $terms): int
     {
         $taxonomy = $this->argument('taxonomy');
         $taxonomy = is_string($taxonomy) && $taxonomy !== '' ? $taxonomy : null;
@@ -41,7 +34,7 @@ final class RebuildTreeCommand extends Command
             return self::SUCCESS;
         }
 
-        $lockKey = 'nvl:taxonomy:rebuild:'.$boundary->key('taxonomy.terms', 'rebuild:'.($taxonomy ?? '*'));
+        $lockKey = 'nvl:taxonomy:rebuild:rebuild:'.($taxonomy ?? '*');
         $lock = TaxonomyConfiguration::lock($lockKey, 3600);
 
         if (! $lock->get()) {

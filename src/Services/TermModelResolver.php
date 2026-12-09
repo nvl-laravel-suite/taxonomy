@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Nvl\Taxonomy\Models\Term;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
 
 /**
@@ -23,7 +22,6 @@ final readonly class TermModelResolver
      */
     public function __construct(
         private TaxonomyRegistry $taxonomies,
-        private OwnershipBoundary $boundary,
     ) {}
 
     /**
@@ -43,7 +41,6 @@ final readonly class TermModelResolver
             throw (new ModelNotFoundException)->setModel(Term::class, [$id]);
         }
         $baseTerm = TermModelRegistry::query()->lockForUpdate()->findOrFail($id);
-        $this->boundary->assertRecord($baseTerm, 'taxonomy.terms');
         $taxonomy = $baseTerm->taxonomy;
 
         $modelClass = $this->taxonomies->get($taxonomy)->model;
@@ -52,9 +49,6 @@ final readonly class TermModelResolver
             return $baseTerm;
         }
 
-        $resolved = $modelClass::query()->where('taxonomy', $taxonomy)->lockForUpdate()->findOrFail($id);
-        $this->boundary->assertRecord($resolved, 'taxonomy.terms');
-
-        return $resolved;
+        return $modelClass::query()->where('taxonomy', $taxonomy)->lockForUpdate()->findOrFail($id);
     }
 }

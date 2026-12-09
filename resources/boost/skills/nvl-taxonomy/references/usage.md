@@ -144,15 +144,12 @@ SQL constraints grouped so caller OR clauses cannot escape privacy or Ownership.
 
 Set `nvl-taxonomy.models.term` before boot to a concrete Term subclass. A selected
 custom root is used across vocabulary roots; preserve the vocabulary column/scopes,
-UUID identity, required casts, hierarchy/persistence hooks, native ownership and
+UUID identity, required casts, hierarchy/persistence hooks and
 configured table/connection. Use observers/bootable traits and preserve inherited
 hooks. Translation rows and attachment pivots remain native; host migrations own
-new columns. An owner alias never automatically scopes or adopts existing records.
+new columns. An owner alias never automatically authorizes or migrates existing records.
 
-Native Ownership is optional for unscoped hosts. Owned storage needs explicit model
-declarations, valid runtime context and reviewed adoption. There is no retired
-Tenancy bridge or automatic legacy-schema conversion. No DTO/Filterable package
-is required merely to use native taxonomy operations.
+No DTO/Filterable package is required merely to use native taxonomy operations.
 
 Domain writes retain source transactions and outer-commit events. Handle stale
 terms, invalid hierarchy, duplicate sibling slugs, unsafe deletion, missing terms

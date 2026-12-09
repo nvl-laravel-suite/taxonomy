@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Cache;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary;
 use Nvl\Taxonomy\Services\TaxonomyAssignments;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Tests\Fixtures\Post;
@@ -38,7 +37,7 @@ it('preserves foreign attachment locks while serializing the owned vocabulary se
     try {
         app(TaxonomyAssignments::class)->sync($owner, 'tag', ['namespaced'], SystemActor::Background);
         expect($owner->tags()->sole()->slug)->toBe('namespaced')
-            ->and(TaxonomyConfiguration::attachmentLockName(app(TaxonomyBoundary::class), $owner, 'tag'))
+            ->and(TaxonomyConfiguration::attachmentLockName($owner, 'tag'))
             ->toBe('nvl:taxonomy:attachments:'.$identity)
             ->and(Cache::store(TaxonomyConfiguration::lockStore())->lock($foreignKey, 30)->get())->toBeFalse();
     } finally {

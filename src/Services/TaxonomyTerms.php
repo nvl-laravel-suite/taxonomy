@@ -6,7 +6,6 @@ namespace Nvl\Taxonomy\Services;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +25,6 @@ use Nvl\Taxonomy\Exceptions\StaleTermVersionException;
 use Nvl\Taxonomy\Exceptions\UnsafeTermDeletionException;
 use Nvl\Taxonomy\Models\Term;
 use Nvl\Taxonomy\Models\Termable;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
 use Nvl\Taxonomy\Support\TermMergeContext;
@@ -45,7 +43,6 @@ final readonly class TaxonomyTerms
         private TermModelResolver $terms,
         private TermHierarchy $hierarchy,
         private TermMergeValidator $validator,
-        private TaxonomyOwnerRegistry $owners,
         private DomainEventDispatcher $domainEvents,
         private TaxonomyActorPolicy $actors,
         private TaxonomyMembershipGuard $guard,
@@ -293,7 +290,7 @@ final readonly class TaxonomyTerms
             $connection,
             $actor,
         ): Term {
-            [$context, $actor, $ownerScope] = $this->prepareMerge($connection, $sourceId, $destinationId, $expectedSourceRevision, $expectedDestinationRevision, $actor);
+            [$context] = $this->prepareMerge($connection, $sourceId, $destinationId, $expectedSourceRevision, $expectedDestinationRevision, $actor);
             $source = $context->source;
             $destination = $context->destination;
             $table = (new Termable)->getTable();
@@ -301,7 +298,6 @@ final readonly class TaxonomyTerms
             $destinationAttachments = $database
                 ->table($table)
                 ->where('term_id', $destination->id)
-                ->when(is_string($ownerScope), static fn ($query) => $query->where('owner_scope_key', $ownerScope))
                 ->lockForUpdate()
                 ->get(['termable_type', 'termable_id']);
             $destinationAttachmentKeys = [];
@@ -312,7 +308,6 @@ final readonly class TaxonomyTerms
 
             $database->table($table)
                 ->where('term_id', $source->id)
-                ->when(is_string($ownerScope), static fn ($query) => $query->where('owner_scope_key', $ownerScope))
                 ->lockForUpdate()
                 ->orderBy('id')
                 ->chunkById(250, function ($attachments) use (
@@ -320,13 +315,11 @@ final readonly class TaxonomyTerms
                     $table,
                     $destination,
                     $destinationAttachmentKeys,
-                    $ownerScope,
                 ): void {
                     $duplicates = [];
                     $transferable = [];
 
                     foreach ($attachments as $attachment) {
-                        $this->assertAttachmentOwner($attachment, $ownerScope);
                         $key = $this->attachmentKey($attachment);
                         $attachmentId = $this->attachmentId($attachment);
 
@@ -339,18 +332,14 @@ final readonly class TaxonomyTerms
                     }
 
                     if ($duplicates !== []) {
-                        $database->table($table)->whereIn('id', $duplicates)
-                            ->when(is_string($ownerScope), static fn ($query) => $query->where('owner_scope_key', $ownerScope))
-                            ->delete();
+                        $database->table($table)->whereIn('id', $duplicates)->delete();
                     }
 
                     if ($transferable !== []) {
-                        $database->table($table)->whereIn('id', $transferable)
-                            ->when(is_string($ownerScope), static fn ($query) => $query->where('owner_scope_key', $ownerScope))
-                            ->update([
-                                'term_id' => $destination->id,
-                                'updated_at' => now(),
-                            ]);
+                        $database->table($table)->whereIn('id', $transferable)->update([
+                            'term_id' => $destination->id,
+                            'updated_at' => now(),
+                        ]);
                     }
                 });
 
@@ -452,7 +441,7 @@ final readonly class TaxonomyTerms
     /**
      * Run every merge check that precedes mutation, so a preview and the write accept and reject the same merges.
      *
-     * @return array{0: TermMergeContext, 1: Authenticatable|SystemActor, 2: string|null}
+     * @return array{0: TermMergeContext, 1: Authenticatable|SystemActor}
      */
     private function prepareMerge(
         ?string $connection,
@@ -466,23 +455,15 @@ final readonly class TaxonomyTerms
         $source = $context->source;
         $destination = $context->destination;
         $actor = $this->actors->authorize($actor, 'merge', $source, $source->taxonomy, $destination);
-        $ownerScope = null;
-        if (TaxonomyOwnership::declared()) {
-            $ownerScope = $source->getRawOriginal('owner_scope_key');
-            if (! is_string($ownerScope)) {
-                throw TaxonomyOwnership::violation('A merged Taxonomy term lacks owner scope.');
-            }
-        }
         $this->guard->reviewAttachedOwners(
             $source->taxonomy,
-            DB::connection($connection)->table((new Termable)->getTable())->where('taxonomy', $source->taxonomy)->where('term_id', $source->id)
-                ->when(is_string($ownerScope), static fn ($query) => $query->where('owner_scope_key', $ownerScope)),
+            DB::connection($connection)->table((new Termable)->getTable())->where('taxonomy', $source->taxonomy)->where('term_id', $source->id),
             $actor,
             TaxonomyMembershipOperation::Merge,
             static fn (array $current, array $positions): array => self::mergedMembership($current, $positions, $source->id, $destination->id),
         );
 
-        return [$context, $actor, $ownerScope];
+        return [$context, $actor];
     }
 
     /**
@@ -529,25 +510,6 @@ final readonly class TaxonomyTerms
         }
 
         return $identifier;
-    }
-
-    private function assertAttachmentOwner(object $attachment, mixed $ownerScope): void
-    {
-        if (! is_string($ownerScope)) {
-            return;
-        }
-        $attributes = get_object_vars($attachment);
-        $type = $attributes['termable_type'] ?? null;
-        $identifier = $attributes['termable_id'] ?? null;
-        $modelClass = is_string($type) ? ($this->owners->all()[$type] ?? null) : null;
-        if (! is_string($modelClass) || (! is_string($identifier) && ! is_int($identifier))) {
-            throw TaxonomyOwnership::violation('A Taxonomy attachment has an unknown canonical owner.');
-        }
-        $owner = (new $modelClass)->newQueryWithoutScopes()->whereKey($identifier)->first();
-        if (! $owner instanceof Model
-            || $this->owners->resolveForDeletion($owner)->getRawOriginal('owner_scope_key') !== $ownerScope) {
-            throw TaxonomyOwnership::violation('A Taxonomy attachment belongs to another owner.');
-        }
     }
 
     /** @return Collection<int,Term> */

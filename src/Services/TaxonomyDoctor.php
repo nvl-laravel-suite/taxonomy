@@ -9,11 +9,9 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Schema\Builder as SchemaBuilder;
 use InvalidArgumentException;
-use Nvl\Support\Ownership\Contracts\OwnershipReadiness;
 use Nvl\Taxonomy\Definitions\Tables\TaxonomyTables;
 use Nvl\Taxonomy\Models\Termable;
 use Nvl\Taxonomy\Models\TermTranslation;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Support\TaxonomyDoctorCheck;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
@@ -32,7 +30,6 @@ final readonly class TaxonomyDoctor
     public function __construct(
         private TaxonomyRegistry $taxonomies,
         private TaxonomyOwnerRegistry $owners,
-        private OwnershipReadiness $readiness,
     ) {}
 
     /**
@@ -44,22 +41,20 @@ final readonly class TaxonomyDoctor
     {
         $connection = TermModelRegistry::newInstance()->getConnection();
         $schema = $connection->getSchemaBuilder();
-        $owned = $this->ownershipDeclared();
-        $ownerScopeColumns = $owned ? ['owner_scope_key'] : [];
         $tables = [
             TaxonomyConfiguration::table(TaxonomyTables::Terms) => [
                 'id', 'taxonomy', 'parent_id', 'parent_key', 'slug', 'position', 'meta',
-                'revision', 'created_at', 'updated_at', ...$ownerScopeColumns,
+                'revision', 'created_at', 'updated_at',
             ],
             TaxonomyConfiguration::table(TaxonomyTables::I18n) => [
-                'id', 'term_id', 'locale', 'name', 'description', 'created_at', 'updated_at', ...$ownerScopeColumns,
+                'id', 'term_id', 'locale', 'name', 'description', 'created_at', 'updated_at',
             ],
             TaxonomyConfiguration::table(TaxonomyTables::Termables) => [
                 'id', 'term_id', 'termable_type', 'termable_id', 'taxonomy', 'position',
-                'member_position', 'membership_source', 'created_at', 'updated_at', ...$ownerScopeColumns,
+                'member_position', 'membership_source', 'created_at', 'updated_at',
             ],
             TaxonomyConfiguration::table(TaxonomyTables::MembershipMatches) => [
-                'id', 'owner_type', 'owner_id', 'taxonomy', 'source', 'proposal', 'mode', 'matched_at', ...$ownerScopeColumns,
+                'id', 'owner_type', 'owner_id', 'taxonomy', 'source', 'proposal', 'mode', 'matched_at',
             ],
         ];
         $checks = [];
@@ -99,26 +94,26 @@ final readonly class TaxonomyDoctor
             TaxonomyConfiguration::table(TaxonomyTables::Terms),
             [
                 ['taxonomy', 'id'],
-                $owned ? ['owner_scope_key', 'taxonomy', 'parent_key', 'slug'] : ['taxonomy', 'parent_key', 'slug'],
+                ['taxonomy', 'parent_key', 'slug'],
             ],
         );
         $checks[] = $this->indexCheck(
             $connection,
             $schema,
             TaxonomyConfiguration::table(TaxonomyTables::I18n),
-            [$owned ? ['owner_scope_key', 'term_id', 'locale'] : ['term_id', 'locale']],
+            [['term_id', 'locale']],
         );
         $checks[] = $this->indexCheck(
             $connection,
             $schema,
             TaxonomyConfiguration::table(TaxonomyTables::Termables),
-            [$owned ? ['owner_scope_key', 'term_id', 'termable_type', 'termable_id'] : ['term_id', 'termable_type', 'termable_id']],
+            [['term_id', 'termable_type', 'termable_id']],
         );
         $checks[] = $this->indexCheck(
             $connection,
             $schema,
             TaxonomyConfiguration::table(TaxonomyTables::MembershipMatches),
-            [$owned ? ['owner_scope_key', 'owner_type', 'owner_id', 'taxonomy', 'source'] : ['owner_type', 'owner_id', 'taxonomy', 'source']],
+            [['owner_type', 'owner_id', 'taxonomy', 'source']],
         );
         $checks[] = $this->foreignKeyCheck(
             $connection,
@@ -157,20 +152,6 @@ final readonly class TaxonomyDoctor
             passed: $this->taxonomies->all() !== [],
             message: count($this->taxonomies->all()).' vocabularies are registered.',
         );
-        if ($owned) {
-            $ready = true;
-            try {
-                foreach (['taxonomy.terms', 'taxonomy.translations', 'taxonomy.attachments', 'taxonomy.membership_matches'] as $resource) {
-                    $this->readiness->assertActive($resource);
-                }
-                foreach ($this->owners->all() as $ownerClass) {
-                    TaxonomyOwnership::resource(new $ownerClass);
-                }
-            } catch (Throwable) {
-                $ready = false;
-            }
-            $checks[] = new TaxonomyDoctorCheck(key: 'schema.ownership', severity: 'error', passed: $ready, message: $ready ? 'Canonical ownership storage is active.' : 'Canonical ownership storage is not ready.');
-        }
         $checks[] = new TaxonomyDoctorCheck(
             key: 'registry.owners',
             severity: 'warning',
@@ -431,19 +412,6 @@ final readonly class TaxonomyDoctor
             ->join("{$terms} as term", 'term.id', '=', 'attachment.term_id')
             ->whereColumn('attachment.taxonomy', '!=', 'term.taxonomy')
             ->count();
-        $ownerScopeMismatches = 0;
-        if ($this->ownershipDeclared()) {
-            $scope = 'owner_scope_key';
-            $ownerScopeMismatches += $connection->table("{$terms} as child")
-                ->join("{$terms} as parent", 'parent.id', '=', 'child.parent_id')
-                ->whereColumn("child.{$scope}", '!=', "parent.{$scope}")->count();
-            $ownerScopeMismatches += $connection->table("{$termables} as attachment")
-                ->join("{$terms} as term", 'term.id', '=', 'attachment.term_id')
-                ->whereColumn("attachment.{$scope}", '!=', "term.{$scope}")->count();
-            $ownerScopeMismatches += $connection->table("{$translations} as translation")
-                ->join("{$terms} as term", 'term.id', '=', 'translation.term_id')
-                ->whereColumn("translation.{$scope}", '!=', "term.{$scope}")->count();
-        }
         $orphanTranslations = $connection->table("{$translations} as translation")
             ->leftJoin("{$terms} as term", 'term.id', '=', 'translation.term_id')
             ->whereNull('term.id')
@@ -494,11 +462,6 @@ final readonly class TaxonomyDoctor
                 'data.attachment_taxonomies',
                 $attachmentMismatches,
                 'attachment taxonomy mismatches',
-            ),
-            $this->countCheck(
-                'data.owner_scope',
-                $ownerScopeMismatches,
-                'cross-owner taxonomy relationships',
             ),
             $this->countCheck(
                 'data.orphan_translations',
@@ -590,15 +553,6 @@ final readonly class TaxonomyDoctor
             passed: $count === 0,
             message: "{$count} {$description} found.",
         );
-    }
-
-    private function ownershipDeclared(): bool
-    {
-        try {
-            return TaxonomyOwnership::declared();
-        } catch (Throwable) {
-            return false;
-        }
     }
 
     /**

@@ -10,8 +10,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use InvalidArgumentException;
 use Nvl\Support\Owners\OwnerBatch;
 use Nvl\Support\Owners\OwnerIdentity;
-use Nvl\Taxonomy\Ownership\TaxonomyBoundary as OwnershipBoundary;
-use Nvl\Taxonomy\Ownership\TaxonomyOwnership;
 use Nvl\Taxonomy\Relations\ExactTaxonomyText;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
 
@@ -22,11 +20,10 @@ use Nvl\Taxonomy\Support\TaxonomyRegistry;
  */
 final readonly class TaxonomyBatchOwnerAdmission
 {
-    /** Retain the registered capability and ownership runtimes. */
+    /** Retain the registered capability runtimes. */
     public function __construct(
         private TaxonomyOwnerRegistry $owners,
         private TaxonomyRegistry $vocabularies,
-        private OwnershipBoundary $boundary,
     ) {}
 
     /**
@@ -80,9 +77,6 @@ final readonly class TaxonomyBatchOwnerAdmission
             || $owner->getConnection() !== $connection) {
             $this->unavailable();
         }
-        if (TaxonomyOwnership::declared()) {
-            TaxonomyOwnership::resource($prototype);
-        }
     }
 
     /** Require declared owner capabilities for this exact registered vocabulary. */
@@ -115,9 +109,6 @@ final readonly class TaxonomyBatchOwnerAdmission
                 $this->unavailable();
             }
             $query->whereNull($column);
-        }
-        if (TaxonomyOwnership::declared()) {
-            $this->boundary->query($query, TaxonomyOwnership::resource($owner));
         }
 
         return $query;
@@ -190,13 +181,9 @@ final readonly class TaxonomyBatchOwnerAdmission
         self::exact($query, $column, $value);
     }
 
-    /** Fail with the existing enabled or disabled canonical owner denial semantics. */
+    /** Fail with the canonical owner denial semantics. */
     private function unavailable(): never
     {
-        if (TaxonomyOwnership::declared()) {
-            throw TaxonomyOwnership::violation('The canonical taxonomy owner is unavailable in the active storage scope.');
-        }
-
         throw new InvalidArgumentException('The canonical taxonomy owner is unavailable.');
     }
 }
