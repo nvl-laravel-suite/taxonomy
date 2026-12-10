@@ -70,11 +70,11 @@ Host `withAnyTerms`/all/without and category filters take an explicit canonical 
 ## Models, atomicity and checks
 
 Select `nvl-taxonomy.models.term` before provider boot with a native Term subclass.
-Preserve UUID, casts, taxonomy/query scopes, tree/persistence hooks, ownership and
+Preserve UUID, casts, taxonomy/query scopes, tree/persistence hooks and
 package-configured storage. Added columns are host migrations; fixed translations
 and assignment pivots have no replacement selector.
 
-Keep native Ownership declaration/adoption, tree/assignment locking, revision
+Keep deterministic tree/assignment locking, revision
 conflicts, source transactions and outer-commit events. Test cycles/depth,
 foreign owner/vocabulary, merge conflicts, deletion strategy, locale modes,
 assignment rollback and bounded SQL visibility. Use [usage](references/usage.md)

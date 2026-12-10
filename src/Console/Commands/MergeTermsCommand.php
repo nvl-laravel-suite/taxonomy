@@ -34,7 +34,7 @@ final class MergeTermsCommand extends Command
         return $this->handleForOwner($terms, $taxonomies);
     }
 
-    /** Execute the merge inside the already-established ownership boundary. */
+    /** Execute the merge for the requested vocabulary terms. */
     private function handleForOwner(
         TaxonomyTerms $terms,
         TaxonomyRegistry $taxonomies,

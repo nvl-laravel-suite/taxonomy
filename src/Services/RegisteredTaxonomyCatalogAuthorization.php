@@ -10,7 +10,7 @@ use Nvl\Taxonomy\Contracts\TaxonomyCatalogAuthorization;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
 
 /**
- * Preserves registered vocabulary admission while native model scopes retain ownership isolation.
+ * Preserves registered vocabulary admission while native model scopes retain query isolation.
  *
  * @internal
  */

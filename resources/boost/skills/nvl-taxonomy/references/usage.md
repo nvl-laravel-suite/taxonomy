@@ -138,7 +138,7 @@ explicit list, including empty ones. Terms are native models with loaded copy an
 Host taxonomy filter scopes such as `withAnyTerms($taxonomy,$values,$actor,$policy)`
 and `withAllTerms` / `withoutTerms` require explicit actors.
 `inCategory($category,$actor,$includeDescendants,$policy)` retains its descendant policy. Keep correlated host/term/attachment
-SQL constraints grouped so caller OR clauses cannot escape privacy or Ownership.
+SQL constraints grouped so caller OR clauses cannot escape privacy or visibility policies.
 
 ## Model extension, isolation and verification
 

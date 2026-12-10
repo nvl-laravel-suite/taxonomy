@@ -91,7 +91,7 @@ final readonly class TaxonomyBatchOwnerAdmission
     }
 
     /**
-     * Restore native live ownership around grouped caller predicates.
+     * Restore active live-record filtering around grouped caller predicates.
      *
      * @template T of Model
      *

@@ -1,9 +1,9 @@
 # Install and publish: nvl/taxonomy
 
-Targets PHP 8.4+ and Laravel 13. Install the selected NVL dependency closure on compatible 7.x versions.
+Targets PHP 8.4+ and Laravel 13. Install the selected NVL dependency closure on compatible 8.x versions.
 
 ```sh
-composer require nvl/taxonomy:^7.0
+composer require nvl/taxonomy:^8.0
 ```
 
 ## Provider discovery

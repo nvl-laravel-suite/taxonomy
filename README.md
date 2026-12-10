@@ -19,7 +19,7 @@ Create policies receive the vocabulary name. Update, delete, and move policies r
 
 - Register vocabulary rules through `TaxonomyRegistry` and owner capabilities through `TaxonomyOwnerRegistry`.
 - Use `TaxonomyTerms::create(array $attributes, $actor)` and `update(Term|string $term, array $attributes, $actor, TranslationSyncMode $mode)` for canonical slugs, parent, position, metadata, and locale keyed `translations`.
-- Use `TaxonomyTerms::move`, `merge`, `delete`, `rebuild`, and `validateMerge` for complete tree operations. Update, move, delete, and merge require expected revisions. A move validates cycles, depth, vocabulary, and ownership while holding locks.
+- Use `TaxonomyTerms::move`, `merge`, `delete`, `rebuild`, and `validateMerge` for complete tree operations. Update, move, delete, and merge require expected revisions. A move validates cycles, depth, and vocabulary while holding deterministic row locks.
 - Names and descriptions live only in the `i18n` table (`nvl_taxonomy_i18n` by default); slugs remain canonical and locale independent. Free-text references transliterate with `slugs.locale`, or the default content locale when it is null, never the request locale. Use `TranslationSyncMode::Replace` only for an explicit retained locale map.
 - Structural update patches can omit `translations` to preserve every locale. Replacement requires an explicit locale map. An explicit null position is invalid; null metadata clears it.
 - `DeleteTermStrategy` determines handling of children and attachments. Restrict is the default.
@@ -32,7 +32,7 @@ Create policies receive the vocabulary name. Update, delete, and move policies r
 - Use `TaxonomyReader::forOwners` with at most 100 owners and 20 vocabularies; each owner/vocabulary set may hold up to `limits.bulk_terms` terms (500 by default), the same limit writes use. It returns `['owners' => stdClass, 'order' => list]`; each requested owner and vocabulary has an explicit list of preloaded native `Term` models, including empty lists. The attached order is available as `pivot_position`.
 - The owner batch projects the term's declared `metadata_rules` paths without extra queries. A full array field declaration includes its children. Declare narrower paths for data with private siblings.
 - For tree reads use `TaxonomyReader::tree` with a bound up to 500 terms. The registered vocabulary and native model scopes apply before loading.
-- Preserve the correlated owner filter policy (`TaxonomyBatchAuthorization`) and native ownership predicates. Never read a private term or another owner's attachment through a loose OR or unscoped relation.
+- Preserve the correlated owner filter policy (`TaxonomyBatchAuthorization`). Never read a private term or another owner's attachment through a loose OR or unscoped relation.
 
 Host filters also require an explicit actor: `withAnyTerms($taxonomy, $values, $actor, $policy = null)`, `withAllTerms(...)`, `withoutTerms(...)`, and `inCategory($category, $actor, $includeDescendants = true, $policy = null)`. They enforce `taxonomy.read` and pass the canonical actor into SQL policies. Assignment owners must use the same connection as Taxonomy so the owner lock and attachment changes share one transaction.
 
@@ -102,9 +102,9 @@ no change for this mapping:
 
 - Ownable resources are declared by the configured term root and `TaxonomyResourceRegistrar`. Unscoped hosts remain unscoped. Native adoption uses explicit reviewed mappings; it is not automatic old NVL schema conversion.
 - Use the doctor and maintenance commands for readiness, merge, prune, and position rebuild. Owned operations require an established native owner context.
-- Verify cycle and cross vocabulary/owner rejection, merge conflicts, localized copy, revision conflicts, all or nothing assignment sync, deterministic owner batches, empty results, and ownership concurrency.
+- Verify cycle and cross vocabulary/owner rejection, merge conflicts, localized copy, revision conflicts, all or nothing assignment sync, deterministic owner batches, empty results, and concurrent locking.
 
-System actors still require explicit policy permission; their identity is not a bypass. Preserve canonical owner identity, source transactions and native ownership admission when composing host workflows.
+System actors still require explicit policy permission; their identity is not a bypass. Preserve canonical owner identity and source transactions when composing host workflows.
 
 Released under the [MIT License](LICENSE).
 

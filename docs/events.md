@@ -24,7 +24,7 @@ Term/taxonomy identity, enum fact and revision only; no translated term copy or 
 
 Existing revision/tree mutation guards govern publication. Multi-term operations can emit one fact for each qualifying term; this is not one event per action.
 
-Actor/owner identifiers do not grant access. Listeners must preserve the captured ownership and apply their own authorization when reading storage. Readonly payload fields and native value objects are schema facts; public constructors with mixed arrays do not create a new recursive sanitization boundary. Package producer shapes are documented below; hosts must not attach models, mutable service objects or private arbitrary data.
+Actor/owner identifiers do not grant access. Listeners must apply their own authorization when reading storage. Readonly payload fields and native value objects are schema facts; public constructors with mixed arrays do not create a new recursive sanitization boundary. Package producer shapes are documented below; hosts must not attach models, mutable service objects or private arbitrary data.
 
 ## Canonical events
 

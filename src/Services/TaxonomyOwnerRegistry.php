@@ -98,7 +98,7 @@ final class TaxonomyOwnerRegistry
         return $this->reload($owner, lock: true, withTrashed: true);
     }
 
-    /** Reload the canonical owner row inside its ownership boundary. */
+    /** Reload the canonical owner row from persistent storage. */
     private function reload(Model $owner, bool $lock, bool $withTrashed): Model
     {
         $this->aliasFor($owner);
@@ -142,7 +142,7 @@ final class TaxonomyOwnerRegistry
     }
 
     /**
-     * Return explicitly registered morph identities for inherited ownership.
+     * Return explicitly registered owner morph identities.
      *
      * @return array<string, class-string<Model>>
      */

@@ -17,9 +17,6 @@ abstract class StandaloneTestCase extends TestCase
      */
     protected function getPackageProviders($app): array
     {
-        return array_values(array_filter(
-            parent::getPackageProviders($app),
-            static fn (string $provider): bool => $provider !== 'Nvl\\Tenancy\\Providers\\TenancyServiceProvider',
-        ));
+        return parent::getPackageProviders($app);
     }
 }

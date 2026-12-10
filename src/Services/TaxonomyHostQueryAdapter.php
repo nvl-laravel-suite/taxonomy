@@ -19,7 +19,7 @@ use Nvl\Taxonomy\Support\TaxonomyConfiguration;
 use Nvl\Taxonomy\Support\TaxonomyRegistry;
 
 /**
- * Correlates registered visible terms without widening host ownership or selections.
+ * Correlates registered visible terms without widening host visibility or selections.
  *
  * @internal
  */
@@ -137,7 +137,7 @@ final readonly class TaxonomyHostQueryAdapter
         return $this->filter($query, $vocabulary, $ids, 'any', $actor, $policy);
     }
 
-    /** Reject physical table shadowing before any ownership or term storage query. */
+    /** Reject physical table shadowing before any owner or term storage query. */
     private function assertCorrelationShape(Model $owner, string $vocabulary): void
     {
         $termClass = $this->vocabularies->get($vocabulary)->model;
@@ -161,7 +161,7 @@ final readonly class TaxonomyHostQueryAdapter
     }
 
     /**
-     * Correlate each visible term to exact native host ownership and vocabulary.
+     * Correlate each visible term to exact native host identity and vocabulary.
      *
      * @param  list<string>  $references
      * @return Builder<Term>

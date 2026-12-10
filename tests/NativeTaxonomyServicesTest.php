@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Taxonomy\Contracts\TaxonomyBatchAuthorization;
 use Nvl\Taxonomy\Contracts\TaxonomyCatalogAuthorization;
+use Nvl\Taxonomy\Enums\DeleteTermStrategy;
 use Nvl\Taxonomy\Exceptions\CircularHierarchyException;
 use Nvl\Taxonomy\Exceptions\ClosedVocabularyException;
 use Nvl\Taxonomy\Exceptions\InvalidParentException;
 use Nvl\Taxonomy\Exceptions\StaleTermVersionException;
 use Nvl\Taxonomy\Models\Term;
+use Nvl\Taxonomy\Relations\StringMorphMany;
 use Nvl\Taxonomy\Services\TaxonomyAssignments;
 use Nvl\Taxonomy\Services\TaxonomyReader;
 use Nvl\Taxonomy\Services\TaxonomyTerms;
@@ -292,3 +295,42 @@ it('bounds root resolution before any term writes', function (array $references)
     'too many inputs' => [['first', 'second']],
     'non-list inputs' => [['unexpected' => 'first']],
 ]);
+
+it('normalizes integer owner keys to strings on the termables morph-many relation', function (): void {
+    $owner = Post::create(['title' => 'Integer keyed owner']);
+    app(TaxonomyAssignments::class)->sync($owner, 'tag', ['alpha'], SystemActor::Background);
+
+    $relation = $owner->termables();
+    expect($relation)->toBeInstanceOf(StringMorphMany::class)
+        ->and($relation->getBindings())->toBe([$owner->getMorphClass(), (string) $owner->getKey()])
+        ->and($relation->get())->toHaveCount(1);
+
+    $loaded = Post::query()->with('termables')->whereHas('termables')->findOrFail($owner->getKey());
+    expect($loaded->termables)->toHaveCount(1);
+});
+
+it('locks terms in deterministic id order during move and reparenting delete', function (): void {
+    $terms = app(TaxonomyTerms::class);
+    $first = $terms->create(['taxonomy' => 'category', 'slug' => 'cat-a', 'translations' => ['en' => ['name' => 'Cat A']]], SystemActor::Background);
+    $second = $terms->create(['taxonomy' => 'category', 'slug' => 'cat-b', 'translations' => ['en' => ['name' => 'Cat B']]], SystemActor::Background);
+    $child = $terms->create(['taxonomy' => 'category', 'slug' => 'cat-child', 'parent_id' => $first->id, 'translations' => ['en' => ['name' => 'Child']]], SystemActor::Background);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $terms->move($second, $first, SystemActor::Background, 0, $second->revision);
+    $moveSql = array_column(DB::getQueryLog(), 'query');
+    DB::flushQueryLog();
+
+    $reparentDestination = $terms->create(['taxonomy' => 'category', 'slug' => 'cat-dest', 'translations' => ['en' => ['name' => 'Dest']]], SystemActor::Background);
+    DB::flushQueryLog();
+    $terms->delete($first->fresh(), $first->fresh()->revision, SystemActor::Background, DeleteTermStrategy::Reparent, $reparentDestination->id);
+    $deleteSql = array_column(DB::getQueryLog(), 'query');
+    DB::disableQueryLog();
+
+    $hasOrderedLock = static fn (array $queries): bool => collect($queries)->contains(
+        static fn (string $sql): bool => str_contains(strtolower($sql), 'order by') && str_contains(strtolower($sql), '"id" asc')
+    );
+    expect($hasOrderedLock($moveSql))->toBeTrue()
+        ->and($hasOrderedLock($deleteSql))->toBeTrue()
+        ->and($child->fresh()->parent_id)->toBe($reparentDestination->id);
+});

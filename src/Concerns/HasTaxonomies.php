@@ -20,6 +20,7 @@ use Nvl\Taxonomy\Models\MembershipMatch;
 use Nvl\Taxonomy\Models\Term;
 use Nvl\Taxonomy\Models\Termable;
 use Nvl\Taxonomy\Models\TermablePivot;
+use Nvl\Taxonomy\Relations\StringMorphMany;
 use Nvl\Taxonomy\Relations\StringMorphToMany;
 use Nvl\Taxonomy\Services\TaxonomyHostQueryAdapter;
 use Nvl\Taxonomy\Services\TaxonomyOwnerRegistry;
@@ -102,15 +103,15 @@ trait HasTaxonomies
      */
     public function termables(): MorphMany
     {
-        $relation = $this->morphMany(
-            Termable::class,
-            'termable',
-            null,
-            null,
+        $related = new Termable;
+
+        return new StringMorphMany(
+            $related->newQuery(),
+            $this,
+            $related->qualifyColumn('termable_type'),
+            $related->qualifyColumn('termable_id'),
             $this->getKeyName(),
         );
-
-        return $relation;
     }
 
     /**

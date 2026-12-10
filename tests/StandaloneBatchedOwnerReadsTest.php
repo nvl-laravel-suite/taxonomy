@@ -12,7 +12,6 @@ use Nvl\Taxonomy\Services\TaxonomyReader;
 use Nvl\Taxonomy\Tests\Fixtures\Post;
 
 it('reads registered term subclasses with only required providers', function (string $operation): void {
-    expect($this->app->providerIsLoaded('Nvl\\Tenancy\\Providers\\TenancyServiceProvider'))->toBeFalse();
     $owner = Post::query()->create(['title' => 'Standalone owner']);
     $ids = [];
     foreach (['tag', 'category'] as $vocabulary) {

@@ -126,8 +126,10 @@ final readonly class TaxonomyTerms
             $reparentTo,
             $actor,
         ): bool {
-            $term = $this->terms->lock($term);
-            $destination = $reparentTo === null ? null : $this->terms->lock($reparentTo);
+            [$term, $destination] = $this->terms->lockPair($term, $reparentTo);
+            if ($reparentTo !== null && ! $destination instanceof Term) {
+                throw (new ModelNotFoundException)->setModel(Term::class, [$reparentTo]);
+            }
             $actor = $this->actors->authorize($actor, 'delete', $term, $term->taxonomy, $destination);
 
             if ($term->revision !== $expectedRevision) {
@@ -235,10 +237,8 @@ final readonly class TaxonomyTerms
             $expectedRevision,
             $actor,
         ): Term {
-            $term = $this->terms->lock($term);
-            try {
-                $parent = $parentId === null ? null : $this->terms->lock($parentId);
-            } catch (ModelNotFoundException) {
+            [$term, $parent] = $this->terms->lockPair($term, $parentId);
+            if ($parentId !== null && ! $parent instanceof Term) {
                 throw InvalidParentException::forTerm($term->taxonomy, $parentId);
             }
             $this->actors->authorize($actor, 'move', $term, $term->taxonomy, $parent);
