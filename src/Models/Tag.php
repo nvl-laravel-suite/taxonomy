@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nvl\Taxonomy\Models;
 
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Nvl\Taxonomy\Concerns\BelongsToTaxonomy;
 use Nvl\Taxonomy\Database\Factories\TermFactory;
 
@@ -20,8 +21,10 @@ class Tag extends Term
      * Return a Term fixture in the specialized native vocabulary.
      *
      * @internal
+     *
+     * @return TermFactory
      */
-    protected static function newFactory(): TermFactory
+    protected static function newFactory(): Factory
     {
         return TermFactory::new()->tag();
     }

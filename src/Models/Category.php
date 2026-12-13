@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nvl\Taxonomy\Models;
 
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Collection;
 use Nvl\Taxonomy\Concerns\BelongsToTaxonomy;
 use Nvl\Taxonomy\Database\Factories\TermFactory;
@@ -38,7 +39,7 @@ class Category extends Term
      *
      * @internal
      */
-    protected static function newFactory(): TermFactory
+    protected static function newFactory(): Factory
     {
         return TermFactory::new()->category();
     }

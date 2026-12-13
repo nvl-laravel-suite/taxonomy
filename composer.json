@@ -14,7 +14,7 @@
         "ext-ctype": "*",
         "ext-filter": "*",
         "laravel/framework": "^13.0",
-        "nvl/core": "^8.0",
+        "nvl/core": "^8.1",
         "nvl/translatable": "^8.0",
         "php": "^8.4"
     },
