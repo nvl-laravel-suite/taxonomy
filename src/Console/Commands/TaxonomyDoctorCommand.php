@@ -14,7 +14,8 @@ final class TaxonomyDoctorCommand extends Command
 {
     protected $signature = 'nvl:taxonomy:doctor
         {--strict : Treat warnings as failures}
-        {--format=text : Output format: text or json}';
+        {--format=text : Output format: text or json}
+        {--json : Output JSON (shorthand for --format=json)}';
 
     protected $description = 'Inspect taxonomy schema and registries';
 
@@ -23,7 +24,7 @@ final class TaxonomyDoctorCommand extends Command
      */
     public function handle(TaxonomyDoctor $doctor): int
     {
-        $format = $this->option('format');
+        $format = $this->option('json') ? 'json' : $this->option('format');
 
         if (! is_string($format) || ! in_array($format, ['text', 'json'], true)) {
             $this->error('The taxonomy doctor format must be [text] or [json].');
